@@ -1,0 +1,62 @@
+# copperline-router — a cache-aware model router for Pi
+
+TRP2 Week 1, "The Routed Harness". A Pi extension that picks the model and reasoning effort for every
+LLM call and every sub-task, prices each switch against the warm prompt cache before making it, and
+tells the engineer what it did. Policy (`policy.json`, explained in [POLICY.md](POLICY.md)) is separate
+from the decision engines. Design: [DESIGN.md](DESIGN.md).
+
+## Pinned platform
+- Pi: `@earendil-works/pi-coding-agent` **1.8.0**
+- Harbor: **0.28.0**, built-in `pi` agent adapter for A and B; `harbor_agent/routed_pi.py:RoutedPi`
+  (subclass of it that installs this plugin) for Best.
+- Node ≥ 22 (tests use Node's built-in TypeScript stripping).
+
+## Run it in a container
+Step-by-step guide: [CONTAINER.md](CONTAINER.md) (build, check without keys, run a real task, watch `/route`).
+
+## Install into Pi (one command)
+```bash
+pi install "$(pwd)"            # or: cp -r . ~/.pi/agent/extensions/copperline-router
+```
+Then `pi --model router/auto`. Run Pi in a container: plugins run with full access to the machine.
+
+## Run a configuration through Harbor (one command)
+```bash
+scripts/run.sh A    HELDOUT.md   # pinned to tier 3 (anthropic/claude-sonnet-5-5)
+scripts/run.sh B    HELDOUT.md   # pinned to tier 1 (deepseek/deepseek-flash)
+scripts/run.sh Best HELDOUT.md   # router/auto with the engine in policy.json
+node scripts/results.mjs > results-table.md
+```
+Needs Docker (4 GB/task, ~30 GB disk) and `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`.
+
+## Using it in Pi
+- `/route` — the last 5 decisions in plain words, with stay/switch cost.
+- `/route off` — routing off, Pi pinned to `policy.pinned_model`. `/route on` — back on.
+- `/route receipt` — model mix, cost, cache hit rate, estimated cost if pinned to A.
+- A receipt is printed at the end of every task; decision records go to `.pi-router/<session>.jsonl`
+  (or `$ROUTER_TRACE_DIR`).
+- `ROUTER_ENGINE=jev|rules` swaps the engine; `ROUTER_POLICY=path` points at another policy file.
+
+## Tests
+`npm test` — cost model (incl. the brief's 60k example), floors, step-up/down, payback guard, signals.
+
+## Layout
+| Path | What |
+|---|---|
+| `router/index.ts` | Extension entry: virtual model, `/route`, `delegate` tool, traces, receipt |
+| `router/policy.ts`, `policy.json` | Policy loader and `decide()` |
+| `router/cost.ts` | Switch-cost estimate |
+| `router/signals.ts` | Session signals (failed commands, failing tests, repeated edits, no progress) |
+| `router/engines/` | `rules` (no LLM) and `jev` (hosted classifier) behind one interface |
+| `harbor_agent/routed_pi.py` | Harbor agent for Best |
+| `scripts/` | run, results table, trace collection, next-call test |
+| `interim/`, `PREDICTIONS.md` | Interim submission (world, scenarios, sources, predictions) |
+
+## Credit and what is ours
+- Pi's `examples/extensions/jev-router.ts` (MIT, in the Pi 1.8.0 package): the pattern of a virtual
+  model with `route()` and router state, and the `classify()` call shape used in `engines/jev.ts`.
+- Pi's `examples/extensions/subagent/` (MIT): the child-process JSON-mode pattern used by `delegate`.
+- Harbor's `harbor/agents/installed/pi.py` (Apache-2.0): subclassed, not copied.
+- Everything else — policy, cost model, signals, rules engine, traces, receipt, `/route`, scripts,
+  tests, docs — is ours. No third-party package is installed besides Pi and `typebox` (Pi's own dependency).
+# harness-router
