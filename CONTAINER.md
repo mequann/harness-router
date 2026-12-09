@@ -171,6 +171,22 @@ foreach ($p in "free-1","free-2","free-3") { docker run --rm -e GEMINI_API_KEY -
 
 Free tiers have tight rate limits. If a call fails with `429`, wait a minute and run it again.
 
+### Three providers, three model families: `free-3way`
+
+| Tier | Model | Provider (key) |
+|---|---|---|
+| 1 cheap | `openrouter/nvidia/nemotron-3.5-lightning:free` | OpenRouter (`OPENROUTER_API_KEY`) |
+| 2 mid (start) | `google/gemini-3.8-flash` | Google AI Studio (`GEMINI_API_KEY`) |
+| 3 strong | `groq/openai/gpt-oss-120b` | Groq (`GROQ_API_KEY`): console.groq.com, sign in with Google, no card or phone needed |
+
+Groq's free plan allows only about 8,000 tokens per minute, so it is the **strong** tier, which the router uses least. If you see `429` from Groq, wait a minute.
+
+Put the three keys in `.env` in the repo folder. It is a copy of `.env.example`, and git ignores it. Then pass `--env-file .env`:
+
+```powershell
+docker run --rm --env-file .env -e ROUTER_POLICY=/opt/copperline-router/policies/free-3way.json -v "${PWD}:/opt/copperline-router" -v "${PWD}\.pi-router:/traces" --entrypoint bash copperline-router /opt/copperline-router/scripts/container-smoke.sh
+```
+
 ### Recommended free option: `free-nim` (one NVIDIA key, all three tiers)
 
 As of Dec 2026, Sonnet 5.5, GPT‑6.1 and DeepSeek V4.1 are **not** free anywhere Pi can reach them:

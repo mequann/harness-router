@@ -19,7 +19,7 @@ echo "   Policy in use: ${ROUTER_POLICY:-$P/policy.json}"
 node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const t of ["1","2","3"])console.log("     tier "+t+": "+p.tiers[t].model+(p.tiers[t].price?"  (shadow price)":""))' "${ROUTER_POLICY:-$P/policy.json}"
 
 echo "4. A real routed task (needs keys for the models in the policy)"
-if [ -z "${ANTHROPIC_API_KEY:-}${OPENAI_API_KEY:-}${DEEPSEEK_API_KEY:-}${OPENROUTER_API_KEY:-}${GEMINI_API_KEY:-}${NVIDIA_API_KEY:-}${OPENCODE_API_KEY:-}${COPILOT_GITHUB_TOKEN:-}${CLOUDFLARE_API_KEY:-}" ]; then
+if [ -z "${ANTHROPIC_API_KEY:-}${OPENAI_API_KEY:-}${DEEPSEEK_API_KEY:-}${OPENROUTER_API_KEY:-}${GEMINI_API_KEY:-}${NVIDIA_API_KEY:-}${OPENCODE_API_KEY:-}${COPILOT_GITHUB_TOKEN:-}${CLOUDFLARE_API_KEY:-}${GROQ_API_KEY:-}" ]; then
   echo "  SKIP  no API key in the environment"
 else
   rm -rf /tmp/task && mkdir /tmp/task && cd /tmp/task && git init -q

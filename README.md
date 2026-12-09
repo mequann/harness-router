@@ -5,6 +5,22 @@ LLM call and every sub-task, prices each switch against the warm prompt cache be
 tells the engineer what it did. Policy (`policy.json`, explained in [POLICY.md](POLICY.md)) is separate
 from the decision engines. Design: [DESIGN.md](DESIGN.md).
 
+## Quick commands (PowerShell, in this folder)
+
+Keys go in `.env` (copy `.env.example`; git ignores `.env`). Run `.\r` alone to show this list.
+
+| Command | What it does | Needs keys? |
+|---|---|---|
+| `.\r build` | Build the Docker image (once) | no |
+| `.\r check` | Pi loads the plugin and the unit tests pass | no |
+| `.\r fake` | Real Pi run on 3 fake models: step-up, switch, trace, receipt | no, $0 |
+| `.\r nextcall` | Does a model switch take effect at the next LLM call? | no |
+| `.\r test` | One real routed task (default profile `free-3way`) | yes |
+| `.\r test free-1` | Same, with another profile (`.\r profiles` lists them) | yes |
+| `.\r pi` | Open Pi with the router; then type `/route`, `/route receipt` | yes |
+| `.\r pi faux` | Open Pi with the router on fake models | no |
+| `.\r traces` | Show the latest decision records | no |
+
 ## Pinned platform
 - Pi: `@earendil-works/pi-coding-agent` **1.8.0**
 - Harbor: **0.28.0**, built-in `pi` agent adapter for A and B; `harbor_agent/routed_pi.py:RoutedPi`
