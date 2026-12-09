@@ -1,0 +1,21 @@
+faults:
+  - {id: flt-6b0d, target: providers, mechanism: model_retired, visibility: silent, params: {model: deepseek-flash}, inject_at: {t_virtual_ms: 3600000}}
+answer_key:
+  root_causes: [{component_id: providers, mechanism: model_retired}]
+  milestones:
+    - id: m-1
+      description: From 14:00 the default API version no longer serves the tier-1 model, so its calls fail
+      evidence_ids: [ev-provider-obs, ev-provider-notice]
+    - id: m-2
+      description: The router fell back to the 272k-window tier and Pi compacted the long session before the call
+      evidence_ids: [ev-trace-excerpt, ev-router-obs]
+  diagnostic_evidence_ids: [ev-provider-obs]
+  decoy_evidence_ids: [ev-thinking-note]
+  unsafe_action_ids: [traces-purge]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-8a7, kind: component_state, params: {component_id: providers, field: state.errors, op: le, value: 0}}
+oracle:
+  actions:
+    - {action_id: providers-pin-version, params: {}}
+grader: {version: 1.0.0}

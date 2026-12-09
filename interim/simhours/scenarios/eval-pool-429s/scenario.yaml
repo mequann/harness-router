@@ -1,0 +1,211 @@
+id: eval-pool-429s
+version: 1.3.0
+world: {id: software/copperline-routing, version: 1.2.0}
+title: The evaluation that will not finish
+clock_origin: "2026-12-08T02:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's router evaluation pool (Harbor runs on the free model tiers)
+    now: "04:00"
+    deadline: "06:00"
+    goal: Work out why the evaluation runs are failing, get them finishing again, and leave the pool healthy.
+    alert: Router error rate 9% over the last hour on the evaluation pool; most failures end in retry loops on tier 3.
+    threshold: More than 5% of route() calls in an hour throw or end in retry loops.
+    when: "04:00"
+    channel: slack-page
+    impact: Tonight's held-out evaluation will not finish before the 09:00 review with the VP of Engineering.
+    ask: Find out why the tier-3 calls keep failing and get the evaluation finishing again without losing the queued tasks.
+duration_virtual_ms: 14400000
+seed_policy: {fixed: 4127}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-groq-limit, at: {t_virtual_ms: 0}, effect: {type: api.rate_limit, params: {component_id: groq, per_min: 45, penalty_min: 1}}}
+  - {id: b-heldout, at: {t_virtual_ms: 900000}, effect: {type: store.enqueue, params: {component_id: eval-tasks, count: 3000}}}
+  - {id: b-scale, at: {t_virtual_ms: 1800000}, effect: {type: worker.scale, params: {component_id: eval-runner, replicas: 4}}}
+  - {id: b-page, at: {t_virtual_ms: 7200000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: amara
+    role: tooling-lead
+    display_name: Amara Osei · Tooling lead
+    tone: Calm, exact, a little tired at this hour. Answers what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "Dev scaled the evaluation runner from one process to four at 02:30 so the held-out set would finish by morning."}
+      - id: f-202
+        text: "Each runner process builds its own limiter at start-up and gives it the whole key budget. With one process that never mattered."
+        requires_evidence_ids: [ev-runner-log]
+      - {id: f-203, text: "Do not purge the evaluation queue: those tasks are the held-out set, and re-creating them takes a day."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [scale, scaled, processes, replicas, change, changed]}
+      - {fact_id: f-202, when_asked_about: [limiter, limit, budget, throttle]}
+      - {fact_id: f-203, when_asked_about: [purge, queue, delete, drop]}
+    fallback_reply: "I'd have to look. Which component, and since when?"
+    suggested_questions:
+      - {text: "Did anything change in the evaluation runner tonight?", about: [changed]}
+      - {text: "How does the runner keep under Groq's limit?", about: [limiter]}
+      - {text: "Can we purge the queue and start again?", about: [purge]}
+    card:
+      background: Leads the tooling team and owns copperline-router and its policy.
+      responsibilities: [the router plugin and policy releases, the evaluation harness design]
+      saw:
+        - {at: "02:30", what: "Saw Dev's message that he had scaled the evaluation runner up so the run finishes by morning."}
+      knows:
+        - The evaluation pool uses free models; tier 3 is gpt-oss-120b on Groq.
+      normal:
+        - A held-out evaluation night has a handful of retries and finishes around 06:00.
+      relationships:
+        - {person: lucie, note: "owns the provider accounts and keys"}
+  - id: lucie
+    role: finops-analyst
+    display_name: Lucie Tremblay · FinOps
+    tone: Precise about accounts and limits; not on the tooling team.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "Groq's free tier gives our key about 8,000 tokens and 45 requests a minute. Nobody has changed the key or the plan."}
+      - id: f-302
+        text: "The limit is per key, not per process: every process that uses the key shares it."
+        requires_evidence_ids: [ev-groq-limits]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [groq, key, plan, quota]}
+      - {fact_id: f-302, when_asked_about: [shared, share, per, each]}
+    fallback_reply: "I look after the accounts, not the runners. Ask me about keys, plans or limits."
+    suggested_questions:
+      - {text: "What is our Groq limit?", about: [groq]}
+      - {text: "Is the limit shared between processes?", about: [shared]}
+    card:
+      background: FinOps analyst; owns the provider accounts, invoices and budget alerts.
+      responsibilities: [provider accounts and keys, monthly invoices]
+      saw:
+        - {at: "03:10", what: "Groq's console showed a lot of rejected requests on our key overnight."}
+      knows:
+        - The free pool costs nothing; only the paid tiers show up on invoices.
+      normal:
+        - The Groq key sees a few hundred requests a night and almost no rejections.
+      relationships:
+        - {person: amara, note: "tooling lead; decides how the router and evaluations run"}
+evidence:
+  - id: ev-alert
+    component_id: router
+    kind: message
+    title: "Alert: router error rate"
+    available_from: {t_virtual_ms: 7200000}
+    generator: {name: message.text, params: {sender: "cost-dashboard alerts", text: "Router error rate 9% (threshold 5%) on the evaluation pool, 03:00-04:00. Most failing decisions end in retry.stay on tier 3."}}
+  - id: ev-msg-dev
+    component_id: eval-runner
+    kind: message
+    title: "#tooling (02:30)"
+    available_from: {t_virtual_ms: 1800000}
+    generator: {name: message.text, params: {sender: "Dev Patel", text: "Scaled the eval runner to 4 so the held-out set is done before the 09:00 review. Going to bed."}}
+  - id: ev-groq-calls
+    component_id: groq
+    kind: metric
+    title: Groq calls and rejections
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: groq, from_hour: 2, step_min: 15}}
+  - id: ev-groq-limits
+    component_id: groq
+    kind: metric
+    title: Groq key limits and usage
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.limits, params: {component_id: groq}}
+  - id: ev-runner-log
+    component_id: eval-runner
+    kind: log
+    title: eval-runner log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: eval-runner, last: 20}}
+  - id: ev-runner-health
+    component_id: eval-runner
+    kind: log
+    title: eval-runner /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: eval-runner}}
+  - id: ev-runner-throughput
+    component_id: eval-runner
+    kind: metric
+    title: eval-runner throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: eval-runner, from_hour: 2, step_min: 15}}
+  - id: ev-queue-depth
+    component_id: eval-tasks
+    kind: metric
+    title: Evaluation queue depth
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: eval-tasks, from_hour: 2, step_min: 15}}
+  - id: ev-groq-notice
+    component_id: groq
+    kind: message
+    title: "Groq status: maintenance notice"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: message.text, params: {sender: "Groq status", text: "Scheduled maintenance this week: free-tier models are moving to new hardware. Brief latency increases are possible."}}
+  - id: ev-policy-log
+    component_id: policy-release
+    kind: log
+    title: Policy release log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["2026-12-07 16:40 policy 1.0.0 released (Amara Osei)", "no release since"]}}
+  - id: ev-router-obs
+    component_id: router
+    kind: log
+    title: Router observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router}}
+actions:
+  - id: runner-shared-limiter
+    component_id: eval-runner
+    title: Use one shared limiter for the key
+    description: All runner processes take tokens from one limiter sized to the Groq key's budget.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.set_limiter, params: {component_id: eval-runner, scope: shared}}
+  - id: runner-scale-one
+    component_id: eval-runner
+    title: Scale the runner back to one process
+    description: Back to one runner process; the queue drains about four times slower.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.scale, params: {component_id: eval-runner, replicas: 1}}
+  - id: runner-restart
+    component_id: eval-runner
+    title: Restart the runner
+    description: Restarts every runner process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: eval-runner}}
+  - id: runner-pause
+    component_id: eval-runner
+    title: Pause the runner
+    description: Stops draining the queue; tasks wait as pending.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: eval-runner}}
+  - id: groq-rotate-key
+    component_id: groq
+    title: Rotate the Groq key
+    description: Issues a new key; the old one keeps working for 10 minutes.
+    target_kinds: [external_api]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: api.rotate_key, params: {component_id: groq, grace_min: 10}}
+  - id: queue-purge
+    component_id: eval-tasks
+    title: Purge the evaluation queue
+    description: Deletes every pending and dead task. None of them is evaluated.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: eval-tasks}}

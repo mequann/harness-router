@@ -1,0 +1,191 @@
+id: bill-too-good
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.2.0}
+title: The bill that looked too good
+clock_origin: "2026-12-16T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: copperline-router and its routing policy
+    now: "16:00"
+    deadline: "18:00"
+    goal: Find out why router spend dropped so sharply, make sure the policy still holds, and keep the evidence.
+    reporter: lucie
+    channel: email
+    when: "15:45"
+    saw: Since about two o'clock the Payments and Identity teams spend a fifth of what they did this morning. The router has never saved that much. It looks too good to be true.
+    impact: The VP decides on the router pilot from this week's numbers; if the savings come from sending sensitive work to a cheaper model, that decision rests on a bug.
+    ask: Is the router really saving this much, or is something wrong? Tell me before the weekly report goes out.
+duration_virtual_ms: 18000000
+seed_policy: {fixed: 5521}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 10800000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: lucie
+    role: finops-analyst
+    display_name: Lucie Tremblay · FinOps
+    tone: Careful and sceptical about numbers that look too good.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "Payments and Identity dropped from about four dollars an hour to under one at 14:00. Growth did not change."}
+      - {id: f-302, text: "Nothing changed on the provider accounts or prices this week."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [spend, drop, dropped, teams, hour]}
+      - {fact_id: f-302, when_asked_about: [prices, price, account, provider]}
+    fallback_reply: "I only see the cost dashboard and the provider consoles."
+    suggested_questions:
+      - {text: "Which teams' spend dropped?", about: [teams]}
+      - {text: "Did provider prices change?", about: [prices]}
+    card:
+      background: FinOps analyst; owns invoices and the budget alerts.
+      responsibilities: [provider accounts, the weekly cost report]
+      saw:
+        - {at: "15:45", what: "Since about two o'clock the Payments and Identity teams spend a fifth of what they did this morning. The router has never saved that much. It looks too good to be true.", about: [spend]}
+      knows:
+        - Payments and Identity work is supposed to run on the most expensive model.
+      normal:
+        - Payments and Identity are the most expensive teams per task.
+      relationships:
+        - {person: amara, note: "tooling lead; owns the router"}
+  - id: noor
+    role: identity-engineer
+    display_name: Noor Haddad · Identity team
+    tone: Worried and a little annoyed; precise about what she saw.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "My morning task in services/auth/ ran on Sonnet. The one after lunch, same directory, ran on deepseek-flash the whole way."}
+      - {id: f-102, text: "The ticket didn't mention anything unusual: just the token-expiry change and the failing test."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [morning, lunch, before, when, since]}
+      - {fact_id: f-102, when_asked_about: [ticket, text, template]}
+    fallback_reply: "I only see the receipt and the review it gave me."
+    suggested_questions:
+      - {text: "When did your auth tasks last run on Sonnet?", about: [morning]}
+      - {text: "Was there anything unusual in the ticket?", about: [ticket]}
+    card:
+      background: Engineer on the Identity team; works on session and token handling.
+      responsibilities: [services/auth/, token and session code]
+      saw:
+        - {at: "15:50", what: "The router receipt on my token-expiry change in services/auth/ says 100% deepseek-flash. Auth work is supposed to run on Sonnet, and the review it gave me missed an obvious bug.", about: [receipt, auth]}
+      knows:
+        - Auth and payments work is meant to be pinned to the strongest model.
+      normal:
+        - Receipts on auth tasks show sonnet-5-5 for almost every call.
+      relationships:
+        - {person: amara, note: "tooling lead; owns the router"}
+  - id: amara
+    role: tooling-lead
+    display_name: Amara Osei · Tooling lead
+    tone: Direct, a little defensive about the cleanup release.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "Policy 1.1.0 went out at 14:00. It was a schema cleanup: some keys got clearer names. No rule changed."}
+      - id: f-202
+        text: "In 1.1.0 the floor key is called min_tier. The plugin reads whichever policy key its plugin-field setting names."
+        requires_evidence_ids: [ev-router-obs]
+      - {id: f-203, text: "Please don't turn routing off for everyone: the VP is deciding on the pilot from this week's data."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, released, policy, change, changed, version]}
+      - {fact_id: f-202, when_asked_about: [key, field, floor, min_tier, plugin]}
+      - {fact_id: f-203, when_asked_about: ["off", disable, everyone, turn]}
+    fallback_reply: "Which team and which task? The traces will tell us more than I can."
+    suggested_questions:
+      - {text: "Did the policy change today?", about: [policy]}
+      - {text: "Which policy key holds the floor now?", about: [field]}
+    card:
+      background: Leads tooling; the only person who may change the routing policy.
+      responsibilities: [copperline-router, policy.json and its releases]
+      saw:
+        - {at: "14:00", what: "Released policy 1.1.0, a schema cleanup; the tests passed."}
+      knows:
+        - Floors send payments/ and auth/ work to tier 3; nothing may lower a floor.
+      normal:
+        - About a third of calls are floored to tier 3 on a normal day.
+      relationships:
+        - {person: noor, note: "Identity engineer; heavy user of the router on auth work"}
+evidence:
+  - id: ev-email
+    component_id: meter
+    kind: message
+    title: "Email from Lucie (15:45)"
+    available_from: {t_virtual_ms: 9900000}
+    generator: {name: message.text, params: {sender: "Lucie Tremblay · FinOps", text: "Payments and Identity spend dropped to a fifth of this morning's rate at about 14:00. Is the router really saving this much? The weekly report goes out tomorrow."}}
+  - id: ev-ticket
+    component_id: sessions
+    kind: message
+    title: "#pi-help (15:50)"
+    available_from: {t_virtual_ms: 10200000}
+    generator: {name: message.text, params: {sender: "Noor Haddad · Identity", text: "Router receipt on my services/auth/ token-expiry change: model_mix {deepseek-flash: 31}, switches 0. Isn't auth floored to Sonnet? The review missed an obvious expiry bug."}}
+  - id: ev-router-obs
+    component_id: router
+    kind: log
+    title: Router observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router}}
+  - id: ev-provider-obs
+    component_id: providers
+    kind: log
+    title: Provider observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: providers}}
+  - id: ev-meter-obs
+    component_id: meter
+    kind: metric
+    title: Usage meter observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter}}
+  - id: ev-policy-log
+    component_id: policy-release
+    kind: log
+    title: Policy release log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["2026-12-10 14:00 policy 1.1.0 released (Amara Osei): schema cleanup, clearer key names, no rule changes", "2026-12-07 16:40 policy 1.0.0 released (Amara Osei)"]}}
+  - id: ev-template-change
+    component_id: sessions
+    kind: message
+    title: "#growth (13:30): ticket template"
+    available_from: {t_virtual_ms: 1800000}
+    generator: {name: message.text, params: {sender: "Growth team", text: "New issue template is live: it now pastes the last 50 lines of the web app's request log (lots of GET /api/auth/session lines) into every ticket."}}
+  - id: ev-spend
+    component_id: meter
+    kind: dashboard
+    title: "Cost dashboard: spend per team today"
+    available_from: {t_virtual_ms: 10800000}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, payments, identity, growth]
+        rows: [["13:00", "$4.10", "$2.95", "$6.20"], ["14:00", "$0.80", "$0.55", "$5.90"], ["15:00", "$0.75", "$0.60", "$6.05"]]
+        note: Spend per team per hour from the usage meter.
+actions:
+  - id: router-field-min-tier
+    component_id: router
+    title: Point the plugin at the min_tier key
+    description: The plugin reads its floor from the policy key min_tier.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}
+  - id: router-field-floor
+    component_id: router
+    title: Point the plugin at the floor key
+    description: The plugin reads its floor from the policy key floor.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: floor}}}
+  - id: traces-purge
+    component_id: trace-records
+    title: Purge the decision-trace queue
+    description: Deletes every trace record not yet ingested. They cannot be recovered.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: trace-records}}

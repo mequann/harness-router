@@ -1,0 +1,124 @@
+id: software/copperline-routing
+version: 1.2.0
+domain: software
+title: Copperline agent platform (routed)
+description: |
+  Copperline is a payments company in Toronto with 220 engineers. Most coding work runs through the
+  Pi coding agent inside per-engineer dev containers. The internal tooling team is piloting a model
+  router plugin, copperline-router, that picks a model tier for every LLM call instead of pinning
+  every session to one frontier model.
+
+  **How a request flows.** An engineer's Pi session turns a ticket into LLM calls (10 to 40 per task).
+  Each call goes to the model router, which picks a tier from its policy and sends the request to the
+  LLM providers. Responses come back through the router to the session. Every call's token usage
+  streams to the usage meter, which prices it and raises the budget alert. Each routing decision is
+  written as one record to the decision-trace log, and a nightly job copies the traces to the cost
+  dashboard. Long side-investigations run as delegated sub-tasks on a job queue.
+
+  **The routing policy (policy.json 1.0.0, owner Amara Osei).** Three tiers: tier 1 economy
+  (deepseek-flash), tier 2 standard (gpt-6.1-terra, 272k context window) and tier 3 premium
+  (claude-sonnet-5-5). Work under payments/ and auth/ is floored at tier 3; nothing may lower a floor.
+  The router steps up a tier on repeated failing tests or commands, steps down after clean turns or a
+  slow call, allows at most 4 switches per task and has a cost ceiling of 1.50 USD per task. Before a
+  switch it logs the estimated cost of staying versus switching (prompt-cache re-write versus read).
+  Pi resends the whole conversation each call, and providers cache the prefix: Anthropic keeps a
+  cache for 300 s and charges a write premium; OpenAI and DeepSeek cache automatically on an exact
+  prefix match with no write premium.
+
+  **People.** Amara Osei leads tooling and is the only one who may change the policy or turn routing
+  off for a team. Dev Patel is the tooling on-call this week and owns the traces, the evaluation runs
+  and the cost dashboard. Lucie Tremblay (FinOps) owns provider invoices and budget alerts. The
+  Payments (9), Identity (6) and Growth (14) teams are the users; Growth sends most of the traffic.
+
+  **Alerts.** Team budget alert when a team's 7-day spend is 25% above its 4-week average (pages Dev);
+  router error rate above 5% of calls in an hour (pages Dev); provider outage from status pages or
+  repeated 5xx/429s; complaints in #pi-help are triaged in work hours.
+components:
+  - id: sessions
+    use: software/task-runner@1.0.0
+    title: Pi coding sessions
+    props: {processes: 8, tasks_per_min: 12, input_tokens: 60000, output_tokens: 1500, floor_share_bp: 3000, cached_share_bp: 8000, retry_copies: 0}
+  - id: router
+    use: software/model-router@1.0.0
+    title: copperline-router
+    props:
+      api_key: copperline-team-keys
+      plan_rpm: 600
+      processes: 8
+      floor_tier: 3
+      floor_paths: ["payments/", "auth/"]
+      default_tier: 1
+      max_fallbacks: 1
+      economy_model: deepseek-flash
+      standard_model: gpt-6.1-terra
+      premium_model: claude-sonnet-5-5
+      fallback_respects_floor: true
+  - id: providers
+    use: software/llm-provider@1.0.0
+    title: LLM providers (DeepSeek, OpenAI, Anthropic)
+    props: {economy_model: deepseek-flash, economy_price: 30, standard_model: gpt-6.1-terra, standard_price: 100, premium_model: claude-sonnet-5-5, premium_price: 200, rpm_per_key: 600, tpm_per_key: 4000000, cached_price_bp: 500, output_price_multiple: 5}
+  - id: meter
+    use: software/usage-meter@1.0.0
+    title: Cost and usage meter
+    props: {cached_price_bp: 500, output_price_multiple: 5, daily_budget_minor: 60000}
+  - id: pilot-flag
+    use: software/feature-flag-service@1.0.0
+    title: Router pilot flag (per team)
+    props: {flag: router-pilot, target_bp: 10000, cache_ttl_min: 5}
+  - id: policy-release
+    use: software/deploy-controller@1.0.0
+    title: Policy releases
+    props: {replicas: 3, deploy_every_min: 10080, auto_rollback: true}
+  - id: trace-export
+    use: software/cron-scheduler@1.0.0
+    title: Nightly trace export to the dashboard
+    props: {job: trace-export, job_every_min: 1440, job_duration_min: 20, offset_min: 120}
+  - id: subtasks
+    use: software/job-queue@1.0.0
+    title: Delegated sub-tasks
+    props: {workers: 6, enqueue_per_min: 4, max_attempts: 2, job_duration_min: 3}
+  - id: decision-traces
+    use: builtin/message_log@1
+    title: Router decision traces
+    props: {partitions: 1, rate_per_min: 120, retention_hours: 168}
+  - id: ci
+    use: software/deploy-controller@1.0.0
+    title: CI and Harbor evaluation runs
+    props: {replicas: 2, deploy_every_min: 1440, auto_rollback: false}
+  - id: eval-tasks
+    use: builtin/queue@1
+    title: Evaluation sub-task queue
+    props: {rate_per_min: 20, first_id: 410000, max_attempts: 3, retry_after_min: 1, backoff: linear, team: tooling, card: {purpose: "Harbor evaluation sub-tasks waiting for an LLM call on the free tier-3 pool.", owner: Dev Patel}}
+  - id: eval-runner
+    use: builtin/worker@1
+    title: Evaluation runner
+    props: {source: eval-tasks, target: groq, batch_per_min: 30, team: tooling, card: {purpose: "Drains evaluation sub-tasks and calls the tier-3 model on Groq's free pool.", owner: Dev Patel, quirks: ["Runs as several processes during the nightly evaluation window."]}}
+  - id: groq
+    use: builtin/external_api@1
+    title: Groq (tier-3 evaluation pool)
+    props: {key_version: 1, team: tooling, card: {purpose: "Free gpt-oss-120b endpoint used as tier 3 in the evaluation pool. About 8,000 tokens a minute per key.", owner: Lucie Tremblay}}
+  - id: trace-writer
+    use: builtin/service@1
+    title: Router trace writer
+    props: {ports: [{id: out, direction: out}], team: tooling, card: {purpose: "The part of copperline-router that writes one decision-trace record per routing decision, with the provider's reported usage.", owner: Amara Osei}}
+  - id: trace-records
+    use: builtin/queue@1
+    title: Decision-trace records
+    props: {ports: [{id: in, direction: in}, {id: out, direction: out}], rate_per_min: 60, first_id: 820000, max_attempts: 3, retry_after_min: 1, backoff: linear, team: tooling, card: {purpose: "One record per routing decision: engine output, rule, stay/switch estimate and the provider's reported usage.", owner: Dev Patel}}
+  - id: trace-ingest
+    use: builtin/worker@1
+    title: Trace ingest
+    props: {ports: [{id: in, direction: in}, {id: out, direction: out}], source: trace-records, target: dashboard-feed, batch_per_min: 120, team: tooling, card: {purpose: "Parses decision-trace records (tokens in, cached tokens read, cost) into rows for the cost dashboard.", owner: Dev Patel}}
+  - id: dashboard-feed
+    use: builtin/queue@1
+    title: Cost dashboard feed
+    props: {ports: [{id: in, direction: in}], rate_per_min: 60, first_id: 930000, max_attempts: 3, retry_after_min: 1, backoff: linear, team: tooling, card: {purpose: "Parsed usage rows the cost dashboard reads: spend per team, cache hit rate per model, estimate vs actual.", owner: Dev Patel}}
+connectors:
+  - {id: sessions-to-router, from: sessions.tasks_out, to: router.tasks_in, kind: query}
+  - {id: router-to-providers, from: router.requests_out, to: providers.requests_in, kind: query}
+  - {id: providers-to-router, from: providers.responses_out, to: router.responses_in, kind: query}
+  - {id: router-to-sessions, from: router.results_out, to: sessions.results_in, kind: query}
+  - {id: providers-usage, from: providers.usage_out, to: meter.usage_in, kind: stream}
+  - {id: writer-to-traces, from: trace-writer.out, to: trace-records.in, kind: stream}
+  - {id: traces-to-ingest, from: trace-records.out, to: trace-ingest.in, kind: query}
+  - {id: ingest-to-feed, from: trace-ingest.out, to: dashboard-feed.in, kind: query}

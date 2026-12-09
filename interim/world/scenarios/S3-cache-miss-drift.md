@@ -13,8 +13,8 @@ per change); DeepSeek context caching docs (best-effort disk cache, `prompt_cach
 ## Public half
 
 - **Dashboard (Wednesday):** estimate/actual ratio panel. Tier-3 (Anthropic) calls: median 1.02.
-  Tier-2 calls: median 0.61. Tier-1 (DeepSeek) calls: median 0.28 with a long tail to 0.05 — actual
-  cost up to 20× the estimate.
+  Tier-2 calls: median 1.6. Tier-1 (DeepSeek) calls: median 3.6 with a long tail to 20 — actual
+  cost up to 20× the estimate (ratio = actual / estimate, as defined in world.md).
 - **Cache hit rate per model:** sonnet-5-5 86%, gpt-6.1-terra 52%, deepseek-flash 23%.
 - **Lucie (FinOps), email to Amara:** "DeepSeek invoice for Tuesday is 3.4× what your traces predicted
   for tier-1 calls. Either the traces are wrong or we are being overbilled."

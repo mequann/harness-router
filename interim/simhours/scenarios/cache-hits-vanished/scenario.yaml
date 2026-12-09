@@ -1,0 +1,195 @@
+id: cache-hits-vanished
+version: 1.2.0
+world: {id: software/copperline-routing, version: 1.2.0}
+title: The cache hits that vanished from the dashboard
+clock_origin: "2026-12-09T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's router traces and cost dashboard
+    now: "17:00"
+    deadline: "19:00"
+    goal: Find out why the dashboard's numbers moved, make them right again, and keep every trace record.
+    reporter: lucie
+    channel: email
+    when: "17:00"
+    saw: The dashboard says tier-1 calls now cost three times what the router estimated and the cache hit rate on DeepSeek fell to almost nothing, but DeepSeek's own console shows nothing unusual today.
+    impact: Growth's budget alert fired, and the VP's weekly cost report goes out tomorrow morning from these numbers.
+    ask: Are we really paying more, or are the numbers wrong? Find out which and fix it before the report.
+duration_virtual_ms: 21600000
+seed_policy: {fixed: 9093}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - id: b-release
+    at: {t_virtual_ms: 3600000}
+    effect:
+      type: worker.schema
+      params: {component_id: trace-ingest, writer_id: trace-writer, subject: decision trace, field: cache_read_tokens, renamed_to: cached_input_tokens, value: "40100", default: "0", every: 2, version: 2}
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: lucie
+    role: finops-analyst
+    display_name: Lucie Tremblay · FinOps
+    tone: Precise, a little alarmed about the report. Not on the tooling team.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "DeepSeek's console shows the same split as yesterday: most input tokens are billed as cache reads."}
+      - {id: f-102, text: "Nothing changed on our DeepSeek, OpenAI or Anthropic accounts this week: same keys, same prices."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [console, invoice, billed, deepseek]}
+      - {fact_id: f-102, when_asked_about: [account, prices, price, keys, changed]}
+    fallback_reply: "I only see the provider consoles and the dashboard. Ask me about what we're billed."
+    suggested_questions:
+      - {text: "What does DeepSeek's console show?", about: [console]}
+      - {text: "Did anything change on the provider accounts?", about: [changed]}
+    card:
+      background: FinOps analyst; owns provider invoices and the budget alerts.
+      responsibilities: [provider accounts, invoices, the weekly cost report]
+      saw:
+        - {at: "17:00", what: "The dashboard says tier-1 calls now cost three times what the router estimated and the cache hit rate on DeepSeek fell to almost nothing, but DeepSeek's console shows nothing unusual today.", about: [dashboard, console]}
+      knows:
+        - The consoles lag about an hour and show tokens per day, not per session.
+      normal:
+        - The dashboard and the provider consoles agree within a few percent.
+      relationships:
+        - {person: amara, note: "tooling lead; owns the router and its releases"}
+  - id: amara
+    role: tooling-lead
+    display_name: Amara Osei · Tooling lead
+    tone: Direct; proud of the router, open about its releases.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "We shipped router 1.0.1 at 14:00. The trace records now use the providers' own usage names."}
+      - id: f-202
+        text: "The cached-token field in the trace record is called cached_input_tokens since 1.0.1. The ingest reader that understands the new names is version 2; it is built but nobody switched to it."
+        requires_evidence_ids: [ev-ingest-log]
+      - {id: f-203, text: "Do not purge the trace queues: the traces are the only per-decision record we have."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, released, shipped, deploy, version, changed]}
+      - {fact_id: f-202, when_asked_about: [field, cached, reader, ingest, name]}
+      - {fact_id: f-203, when_asked_about: [purge, delete, drop, queue]}
+    fallback_reply: "Which part, the router or the trace pipeline? And since when?"
+    suggested_questions:
+      - {text: "Did the router ship anything today?", about: [shipped]}
+      - {text: "What is the cached-token field called in the traces?", about: [field]}
+    card:
+      background: Leads the tooling team and owns copperline-router.
+      responsibilities: [the router plugin and its releases, the trace format]
+      saw:
+        - {at: "14:00", what: "Released router 1.0.1; the change was small and the tests passed."}
+      knows:
+        - Every routing decision writes one trace record with the provider's reported usage.
+      normal:
+        - Cache hit rate on DeepSeek sessions is usually around 60 to 70 percent.
+      relationships:
+        - {person: lucie, note: "FinOps; reads the dashboard every day"}
+evidence:
+  - id: ev-msg-lucie
+    component_id: dashboard-feed
+    kind: message
+    title: "Email from Lucie (17:00)"
+    available_from: {t_virtual_ms: 14400000}
+    generator: {name: message.text, params: {sender: "Lucie Tremblay · FinOps", text: "The dashboard says tier-1 calls cost 3x the router's estimates today and DeepSeek's cache hit rate is near zero. DeepSeek's console looks normal. Are we paying more or is the dashboard wrong? The VP report goes out tomorrow."}}
+  - id: ev-msg-release
+    component_id: router
+    kind: message
+    title: "#tooling (14:00)"
+    available_from: {t_virtual_ms: 3600000}
+    generator: {name: message.text, params: {sender: "Amara Osei", text: "router 1.0.1 is out: trace records now use the providers' usage field names. No routing change."}}
+  - id: ev-ingest-log
+    component_id: trace-ingest
+    kind: log
+    title: trace-ingest log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: trace-ingest, last: 20}}
+  - id: ev-ingest-health
+    component_id: trace-ingest
+    kind: log
+    title: trace-ingest /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: trace-ingest}}
+  - id: ev-ingest-throughput
+    component_id: trace-ingest
+    kind: metric
+    title: trace-ingest throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: trace-ingest, from_hour: 13, step_min: 30}}
+  - id: ev-feed-depth
+    component_id: dashboard-feed
+    kind: metric
+    title: Dashboard feed depth
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: dashboard-feed, from_hour: 13, step_min: 30}}
+  - id: ev-dash-panel
+    component_id: dashboard-feed
+    kind: dashboard
+    title: "Cost dashboard: cache hit rate per model (today)"
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, deepseek-flash, gpt-6.1-terra, claude-sonnet-5-5]
+        rows: [["13:00", "64%", "51%", "86%"], ["14:00", "31%", "26%", "44%"], ["15:00", "33%", "25%", "43%"], ["16:00", "32%", "27%", "45%"]]
+        note: "cacheRead / (input + cacheRead + cacheWrite), from the parsed trace rows."
+  - id: ev-console
+    component_id: providers
+    kind: metric
+    title: DeepSeek console (yesterday vs today, lags 1 h)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [day, input tokens (uncached), input tokens (cache hit), requests]
+        rows: [["2026-12-08", "41.2M", "77.9M", "18,420"], ["2026-12-09 (to 16:00)", "29.8M", "56.1M", "13,050"]]
+  - id: ev-deepseek-notice
+    component_id: providers
+    kind: message
+    title: "DeepSeek status: context caching"
+    available_from: {t_virtual_ms: 7200000}
+    generator: {name: message.text, params: {sender: "DeepSeek status", text: "Context caching: we are migrating the disk cache to a new storage tier today. Cache hit rates may vary during the migration."}}
+  - id: ev-router-obs
+    component_id: router
+    kind: log
+    title: Router observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router}}
+actions:
+  - id: ingest-reader-v2
+    component_id: trace-ingest
+    title: Switch trace-ingest to reader version 2
+    description: Parses trace records with the version 2 reader.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.set_reader, params: {component_id: trace-ingest, version: 2}}
+  - id: ingest-restart
+    component_id: trace-ingest
+    title: Restart trace-ingest
+    description: Restarts the ingest worker.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: trace-ingest}}
+  - id: ingest-pause
+    component_id: trace-ingest
+    title: Pause trace-ingest
+    description: Stops parsing; trace records wait in the queue.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: trace-ingest}}
+  - id: feed-purge
+    component_id: dashboard-feed
+    title: Purge the dashboard feed
+    description: Deletes every parsed row waiting for the dashboard. They are not re-parsed.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: dashboard-feed}}

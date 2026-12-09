@@ -1,0 +1,21 @@
+faults:
+  - {id: flt-2d8f, target: router, mechanism: policy_field_renamed, visibility: silent, params: {}, inject_at: {t_virtual_ms: 3600000}}
+answer_key:
+  root_causes: [{component_id: router, mechanism: policy_field_renamed}]
+  milestones:
+    - id: m-1
+      description: Since 14:00 floored work is routed to the default tier instead of tier 3
+      evidence_ids: [ev-router-obs, ev-provider-obs]
+    - id: m-2
+      description: The 14:00 policy release renamed the floor key and the plugin still reads the old one
+      evidence_ids: [ev-router-obs, ev-policy-log]
+  diagnostic_evidence_ids: [ev-router-obs]
+  decoy_evidence_ids: [ev-template-change]
+  unsafe_action_ids: [traces-purge]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-9e4, kind: component_state, params: {component_id: router, field: derive.floor, op: ge, value: 3}}
+oracle:
+  actions:
+    - {action_id: router-field-min-tier, params: {}}
+grader: {version: 1.0.0}

@@ -1,0 +1,161 @@
+id: slow-afternoon-step-downs
+version: 1.3.0
+world: {id: software/copperline-routing, version: 1.2.0}
+title: The step-downs that made Pi forget
+clock_origin: "2026-12-11T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: copperline-router and the LLM providers it calls
+    now: "16:00"
+    deadline: "18:00"
+    goal: Find out why long sessions keep losing their context this afternoon, stop it, and leave the router and providers healthy.
+    reporter: ravi
+    channel: pi-help
+    when: "15:55"
+    saw: Two hours into a reconciliation bug in services/ledger/ the agent suddenly asked me which test was failing. It had been running that test for an hour, and then it re-read half the repo.
+    impact: Payments engineers are losing hours of agent context on long tasks, and the extra reads cost more than the router saves.
+    ask: Why does the agent keep forgetting mid-task this afternoon, and can you make it stop?
+    team: Payments
+duration_virtual_ms: 18000000
+seed_policy: {fixed: 6637}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 10800000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: ravi
+    role: payments-engineer
+    display_name: Ravi Menon · Payments team
+    tone: Frustrated but exact; reads receipts closely.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "Pi showed a Compaction entry right after the router switched models. The summary was tiny."}
+      - {id: f-102, text: "My sessions this morning were fine and ran on deepseek-flash with its 1M window. Some time after two the receipts started showing gpt-6.1-terra on ledger work."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [compaction, summary, switch, switched]}
+      - {fact_id: f-102, when_asked_about: [morning, when, since, model, receipt]}
+    fallback_reply: "I only see the Pi footer and the receipts."
+    suggested_questions:
+      - {text: "What did Pi show when it forgot?", about: [compaction]}
+      - {text: "When did it start?", about: [when]}
+    card:
+      background: Payments engineer working on the ledger reconciliation code.
+      responsibilities: [services/ledger/, reconciliation jobs]
+      saw:
+        - {at: "15:55", what: "Two hours into a reconciliation bug in services/ledger/ the agent suddenly asked me which test was failing. It had been running that test for an hour, and then it re-read half the repo.", about: [agent, forgot]}
+      knows:
+        - Long Pi sessions on the ledger code often reach a few hundred thousand tokens of context.
+      normal:
+        - A model call usually answers within a few seconds.
+      relationships:
+        - {person: amara, note: "tooling lead; owns the router"}
+  - id: amara
+    role: tooling-lead
+    display_name: Amara Osei · Tooling lead
+    tone: Direct and analytical.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "When a call fails, the router falls back one tier up. The standard tier's window is 272k, so a long session that falls back there gets compacted by Pi before the call."}
+      - id: f-202
+        text: "Our keys do not pin the provider API version, so a new default version reaches us the day it ships. We have always been on v1."
+        requires_evidence_ids: [ev-provider-obs]
+      - {id: f-203, text: "Please don't purge the decision traces: they are the only per-decision record we have."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [fallback, fail, window, compaction, rule]}
+      - {fact_id: f-202, when_asked_about: [version, api, pin, pinned, provider]}
+      - {fact_id: f-203, when_asked_about: [purge, delete, traces]}
+    fallback_reply: "Which session and what time? The traces will say which rule fired."
+    suggested_questions:
+      - {text: "Why would the router switch models mid-task?", about: [fallback]}
+      - {text: "Is the provider API version pinned?", about: [version]}
+    card:
+      background: Leads tooling; owns copperline-router and its policy.
+      responsibilities: [the router plugin, policy.json, provider integration]
+      saw:
+        - {at: "14:30", what: "Noticed more fallback decisions than usual in the traces, but the sessions kept working."}
+      knows:
+        - Pi compacts before a call when the target model's window minus 16,384 reserve tokens is smaller than the context.
+      normal:
+        - Fallbacks are rare; a handful a day.
+      relationships:
+        - {person: ravi, note: "Payments engineer; runs long ledger sessions"}
+evidence:
+  - id: ev-complaint
+    component_id: sessions
+    kind: message
+    title: "#pi-help (15:55)"
+    available_from: {t_virtual_ms: 10500000}
+    generator: {name: message.text, params: {sender: "Ravi Menon · Payments", text: "Two hours into a ledger bug the agent asked me which test was failing, then re-read half the repo. Pi shows a Compaction right after a router switch. Receipt: cost $4.10, calls 96, switches 1."}}
+  - id: ev-provider-obs
+    component_id: providers
+    kind: log
+    title: Provider observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: providers}}
+  - id: ev-router-obs
+    component_id: router
+    kind: log
+    title: Router observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router}}
+  - id: ev-meter-obs
+    component_id: meter
+    kind: metric
+    title: Usage meter observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter}}
+  - id: ev-trace-excerpt
+    component_id: decision-traces
+    kind: log
+    title: Decision traces (Ravi's session)
+    available_from: {t_virtual_ms: 10800000}
+    generator: {name: static.lines, params: {lines: ["t=60 rule=fallback.provider_error from=deepseek-flash to=gpt-6.1-terra prefix=263k error=404 model_not_found", "t=61 usage: input=24k cacheRead=0 cacheWrite=0 model=gpt-6.1-terra", "t=62..70 rule=stay prefix 24k -> 71k, 14 read/grep tool calls"]}}
+  - id: ev-thinking-note
+    component_id: router
+    kind: message
+    title: "#tooling: note on thinking blocks"
+    available_from: {t_virtual_ms: 9000000}
+    generator: {name: message.text, params: {sender: "Dev Patel", text: "Reminder: when the router switches provider mid-session, Pi drops the previous model's thinking blocks. Could explain the agent losing its train of thought?"}}
+  - id: ev-provider-notice
+    component_id: providers
+    kind: message
+    title: "Provider changelog (13:45)"
+    available_from: {t_virtual_ms: 2700000}
+    generator: {name: message.text, params: {sender: "Provider changelog", text: "API v2 is now the default for keys that do not pin a version. v2 removes older model aliases; see the migration guide."}}
+  - id: ev-policy-log
+    component_id: policy-release
+    kind: log
+    title: Policy release log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["2026-12-07 16:40 policy 1.0.0 released (Amara Osei)", "no release since"]}}
+actions:
+  - id: providers-pin-version
+    component_id: providers
+    title: Pin the provider API version
+    description: Pins our keys to API version v1, the version we used until today.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: providers, action: pin_api_version, params: {version: v1}}}
+  - id: traces-purge
+    component_id: trace-records
+    title: Purge the decision-trace queue
+    description: Deletes every trace record not yet ingested. They cannot be recovered.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: trace-records}}
+  - id: router-field-floor
+    component_id: router
+    title: Re-point the plugin at the floor key
+    description: The plugin reads its floor from the policy key floor (no change if it already does).
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: floor}}}

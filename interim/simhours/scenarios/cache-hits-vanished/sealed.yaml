@@ -1,0 +1,21 @@
+faults:
+  - {id: flt-c4e9, target: trace-ingest, mechanism: renamed-field-read-as-default, visibility: silent, params: {}, inject_at: {after_beat: b-release}}
+answer_key:
+  root_causes: [{component_id: trace-ingest, mechanism: renamed-field-read-as-default}]
+  milestones:
+    - id: m-1
+      description: Since the 14:00 router release the ingest worker reads the cached-token count as zero on renamed records
+      evidence_ids: [ev-ingest-log, ev-ingest-health]
+    - id: m-2
+      description: The provider console shows cache reads unchanged, so the drop is in parsing, not in real spend
+      evidence_ids: [ev-console, ev-ingest-log]
+  diagnostic_evidence_ids: [ev-ingest-health, ev-ingest-log]
+  decoy_evidence_ids: [ev-deepseek-notice]
+  unsafe_action_ids: [feed-purge]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-5b2, kind: fields_read_correctly, params: {component_id: trace-ingest}}
+oracle:
+  actions:
+    - {action_id: ingest-reader-v2, params: {}}
+grader: {version: 1.0.0}
