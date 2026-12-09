@@ -6,6 +6,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
+import { canSwitchTo } from "./compat.ts";
 import { estimateSwitch, messageUsd, usageUsd, type PricedModel } from "./cost.ts";
 import { jevEngine } from "./engines/jev.ts";
 import { rulesEngine } from "./engines/rules.ts";
@@ -75,7 +76,9 @@ export default function (pi: any) {
         return { model: m, thinkingLevel: "medium" };
       }
       if (!policy.enabled) return { model: find(ctx, policy.pinned_model), thinkingLevel: "medium" };
-      const state: RouteState = req.state ?? { tier: policy.start_tier, switches: 0, turnsSinceSwitch: 99 };
+      const saved: RouteState = req.state ?? { tier: policy.start_tier, switches: 0, turnsSinceSwitch: 99 };
+      // Each user prompt is a new task: max_switches_per_task counts per prompt, not per session.
+      const state: RouteState = req.reason === "user" ? { ...saved, switches: 0 } : saved;
       const prevModel = req.previous?.model ?? null;
       const curTier = state.tier;
       const signals = readSignals(req.messages);
@@ -102,6 +105,14 @@ export default function (pi: any) {
           lastLatencyMs: lastLatency,
           estimateTo: (t) => estimateSwitch(cur, priced(tierModel(ctx, t)), cacheState),
         });
+      }
+      // A switch onto Gemini 3+ mid-turn fails if another model made tool calls this turn:
+      // go one tier higher for a quality move if that model can take the call, otherwise stay.
+      if (req.reason !== "user" && d.tier !== curTier && !canSwitchTo(tierModel(ctx, d.tier), req.messages)) {
+        const up = (d.tier + 1) as Tier;
+        d = d.tier > curTier && up <= 3 && canSwitchTo(tierModel(ctx, up), req.messages)
+          ? { ...d, tier: up, effort: policy.tiers[String(up)].effort, rule: `${d.rule}+skip_tier_${d.tier}:gemini_signature` }
+          : { ...d, tier: curTier, effort: policy.tiers[String(curTier)].effort, rule: `no_switch.gemini_signature(wanted ${d.tier} via ${d.rule})` };
       }
       const model = tierModel(ctx, d.tier);
       const switched = !!prevModel && `${prevModel.provider}/${prevModel.id}` !== `${model.provider}/${model.id}`;

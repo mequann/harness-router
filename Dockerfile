@@ -1,7 +1,8 @@
 # Pi 1.8.0 + copperline-router, isolated from your machine. See CONTAINER.md.
 FROM node:24-slim
 
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates python3 \
+# python-is-python3: models often type `python`, which would otherwise fail with "command not found".
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates python3 python-is-python3 \
  && rm -rf /var/lib/apt/lists/*
 # The npm registry connection can be flaky from inside Docker: retry instead of failing.
 RUN npm config set fetch-retries 6 && npm config set fetch-retry-maxtimeout 180000 \

@@ -22,6 +22,7 @@ switch ($cmd) {
     $f = Get-ChildItem "$root\.pi-router\*.jsonl" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
     if ($f) { Write-Host "== $($f.Name)"; Get-Content $f } else { Write-Host "No traces yet in .pi-router\" }
   }
+  "guide"    { Get-Content "$root\TESTING.md" }
   "profiles" { Get-ChildItem "$root\policies\*.json" | ForEach-Object { $_.BaseName } }
   default {
     Write-Host @"
@@ -33,6 +34,7 @@ Usage: .\r <command> [profile]      (profile defaults to free-3way; see .\r prof
   .\r nextcall          no keys: does a model switch take effect at the next call?
   .\r test [profile]    one real routed task with your keys from .env
   .\r pi [profile]      open Pi interactively with the router (.\r pi faux = fake models)
+  .\r guide             print the step-by-step test guide with expected output (TESTING.md)
   .\r traces            show the latest decision records
   .\r profiles          list the available profiles
 "@

@@ -104,3 +104,16 @@ test("rules engine: mechanical request -> tier 1, hard debugging -> tier 3", asy
   assert.equal((await rulesEngine.advise({ taskText: "fix typo in README", signals: sig(), currentTier: 2, prefixTokens: 0 })).tier, 1);
   assert.equal((await rulesEngine.advise({ taskText: "intermittent race condition in the worker pool", signals: sig(), currentTier: 2, prefixTokens: 0 })).tier, 3);
 });
+
+test("gemini 3+ guard: no mid-turn switch onto Gemini after another model's tool call", async () => {
+  const { canSwitchTo } = await import("../router/compat.ts");
+  const gemini = { provider: "google", id: "gemini-3.8-flash" };
+  const call = (provider: string, model: string) => ({ role: "assistant", provider, model, content: [{ type: "toolCall", name: "bash" }] });
+  const user = { role: "user", content: "create hello.py and run it" };
+  // The failing case from a real run: Gemini wrote the file, Nemotron ran it, then a switch back to Gemini.
+  assert.equal(canSwitchTo(gemini, [user, call("google", "gemini-3.8-flash"), call("openrouter", "nemotron")]), false);
+  assert.equal(canSwitchTo(gemini, [user, call("google", "gemini-3.8-flash")]), true); // only its own calls
+  assert.equal(canSwitchTo(gemini, [call("openrouter", "nemotron"), user]), true); // previous turn is fine
+  assert.equal(canSwitchTo({ provider: "google", id: "gemini-2.5-flash" }, [user, call("groq", "x")]), true);
+  assert.equal(canSwitchTo({ provider: "groq", id: "openai/gpt-oss-120b" }, [user, call("google", "g")]), true);
+});
