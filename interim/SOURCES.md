@@ -4,7 +4,7 @@ Aliases in **bold** follow the Week 1 brief; new aliases are defined at the bott
 
 | Scenario | Mechanism | Where documented | Observed by us? |
 |---|---|---|---|
-| S1 | Switching model on a warm session writes the full prefix to the new model's cache; staying reads it | **Prompt caching prices A** (write 1.25×, read 0.1× base for 5-min cache); **Pi virtual models** ("Switching models between turns is allowed but loses the prompt cache") | Unit test `test/core.test.ts` reproduces the brief's 60k example (stay 3,000 vs switch 15,000 token-equivalents). Live observation: pending first tuning run |
+| S1 | Switching model on a warm session writes the full prefix to the new model's cache; staying reads it | **Prompt caching prices A** (Anthropic list: write 1.25×, read 0.1× base for the 5-min cache; Pi model catalog 1.8.0 prices Sonnet 5.5 at 2.00 in / 2.50 write / 0.10 read, i.e. read 0.05×, which our estimates use); **Pi virtual models** ("Switching models between turns is allowed but loses the prompt cache") | Unit test `test/core.test.ts` reproduces the brief's 60k example (stay 3,000 vs switch 15,000 token-equivalents). Live observation: pending first tuning run |
 | S1 | Step-ups bypass payback/min-gap; step-downs only need clean turns | `router/policy.ts` `decide()`; `policy.json` 1.0.0 | **Observed** (run B): step-down at `B:3`, then a quality move back up one call later at `B:4` (no `too_soon` check), step-up at `B:7`, then `no_switch.max_switches` at `B:8` after 4 switches in 7 calls |
 | S1 | Savings moves are refused when too soon after a switch | `router/policy.ts` `decide()` | **Observed** (run C): `no_switch.too_soon(wanted 2 via engine.rules)` at `C:6`, `C:7` |
 | S2 | A slow call triggers `step_down.latency` on the next decision (the scenario's trigger) | `router/policy.ts` `decide()`; `latency_target_ms_per_call` 60,000 | **Observed** (runs B and C): Gemini 3.8 Flash calls took 87 s (`B:2`) and 79 s (`C:2`), and the next decision stepped down (`B:3`, `C:3`) |
@@ -33,7 +33,7 @@ New aliases (opened 9 December 2026), for the `free-3way` evaluation pool in `wo
   The URL is quoted in the live 400 error we got: "Function call is missing a thought_signature in functionCall parts".
 - **Groq rate limits**: console.groq.com/docs/rate-limits. The free-plan sample for gpt-oss-120b is 30 RPM,
   1,000 RPD, 8K TPM, 200K TPD; the console shows the authoritative per-organisation numbers.
-- **OpenRouter limits**: openrouter.ai/docs/api/reference/limits. `:free` models allow 20 requests/min and
+- **Gateway free-tier limits** (the brief's alias): openrouter.ai/docs/api/reference/limits. `:free` models allow 20 requests/min and
   50/day, or 1,000/day after a one-time $10 credit purchase.
 - **Gemini rate limits**: aistudio.google.com/docs/rate-limits. Free-tier limits are per project and shown in AI Studio.
 - **Pi model catalog 1.8.0 (free pool)**: `pi --list-models` in our container. Context windows: Nemotron
@@ -64,3 +64,26 @@ production tiers.
 
 Not observed by us yet: Pi compaction forced by a smaller window (S2 core), DeepSeek cache behaviour
 (S3), Jev injection (S4, cited as reported).
+
+## Full references
+
+Brief aliases (opened 5 December 2026, as listed in the Week 1 brief):
+
+- **Prompt caching prices A**: Anthropic, *Prompt caching*, Claude developer documentation. https://platform.claude.com/en/docs/build-with-claude/prompt-caching
+- **Prompt caching prices B**: OpenAI, *Prompt caching*, API documentation. https://developers.openai.com/api/docs/guides/prompt-caching.md
+- **Pi extensions**: Pi, *Extension API*. https://docs.pi.dev/latest/extensions
+- **Gateway free-tier limits**: OpenRouter, *API limits*. https://openrouter.ai/docs/api-reference/limits
+- **Jev injection report 2026**: Pulumi, *Route every Claude Code message to the right model with Jev*, Pulumi blog. It reports the 73.5% result from an independent evaluation, which we did not open. https://www.pulumi.com/blog/route-every-claude-code-message-to-the-right-model-with-jev/
+- **Brier 1950**: Glenn W. Brier, *Verification of forecasts expressed in terms of probability*, Monthly Weather Review 78(1):1–3, 1950. https://doi.org/10.1175/1520-0493(1950)078%3C0001:VOFEIT%3E2.0.CO;2 (full text not opened)
+
+Our aliases (opened 8–9 December 2026):
+
+- **Pi virtual models**: `docs/virtual-models.md` in npm `@earendil-works/pi-coding-agent` 1.8.0 (also at https://docs.pi.dev/latest/).
+- **Pi compaction**: `docs/compaction.md` in the same package.
+- **Pi message types**: `docs/message-types.md` in the same package.
+- **Pi model catalog 1.8.0**: `dist/providers/data/*.json` in npm `@earendil-works/pi-ai` 1.8.0, and `pi --list-models` in our container (`Dockerfile`, image `copperline-router`).
+- **DeepSeek caching**: DeepSeek API docs, *Context Caching*. https://api-docs.deepseek.com/guides/kv_cache
+- **Gemini thought signatures**: Google AI Studio docs, *Thought signatures*. https://aistudio.google.com/docs/thought-signatures
+- **Gemini rate limits**: Google AI Studio docs, *Rate limits*. https://aistudio.google.com/docs/rate-limits
+- **Groq rate limits**: GroqCloud docs, *Rate limits*. https://console.groq.com/docs/rate-limits
+- **Our runs A–C**: `interim/observed/*.jsonl`, decision traces written by `copperline-router` on 9 December 2026 (profile `policies/free-3way.json`).

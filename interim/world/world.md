@@ -17,6 +17,31 @@ piloting a router plugin, `copperline-router`, on a subset of teams.
 | Growth team (14 engineers) | Users, heaviest Pi users | `web/`, `services/notifications/` | Pi footer |
 | VP of Engineering | Budget owner | Decision to keep or remove the router | Weekly cost report |
 
+### What the engineers use Pi for
+- **Payments:** small fixes and tests in the ledger and payout code, and reviews of rounding and idempotency changes.
+- **Identity:** session and token handling, plus migrations that touch the user tables.
+- **Growth:** front-end tickets and notification templates. Most of these are short, mechanical tasks and
+  make up most Pi traffic.
+- Typical task: an issue or ticket pasted into Pi, 10–40 LLM calls, tests run in the container, a PR opened.
+
+### Who is paged, and when
+| Alert | Fires when | Pages | Escalates to |
+|---|---|---|---|
+| Team budget alert (cost dashboard) | A team's 7-day spend is 25% above its 4-week average | Dev Patel (tooling on-call) by Slack page; Lucie copied | Amara, if the cause is the router or policy |
+| Router error rate | More than 5% of `route()` calls in an hour throw (for example "model not in Pi's catalog") or end in `retry.stay` loops | Dev Patel | Amara |
+| Provider outage | A provider's status page or repeated 5xx/429 errors in traces | Dev Patel | The provider's support (Lucie owns the accounts) |
+| Engineer complaint | Posted in `#pi-help` ("Pi got slow/dumb/expensive") | Nobody is paged; Dev triages in work hours | Amara |
+
+Only Amara may change `policy.json` or turn routing off for a team (`/route off` is per session; a
+team-wide off is a policy release).
+
+### Gateway
+There is **no gateway** between Pi and the production providers. Pi calls Anthropic, OpenAI and
+DeepSeek directly with per-team keys from the dev container's environment. Cost per team therefore
+comes from Pi's own usage records (the router traces), not from a proxy. In the free evaluation pool
+below, **OpenRouter** does act as a gateway for tier 1: it forwards requests to the model host and applies
+its own rate limits (Gateway free-tier limits).
+
 ## Systems
 
 ### Pi (the harness)
@@ -80,7 +105,7 @@ models:
 
 | Tier | Model | Shadow price in/out/cache-read/cache-write | Context window | Free-tier limit |
 |---|---|---|---|---|
-| 1 | `openrouter/nvidia/nemotron-3.5-lightning:free` | 0.10 / 0.40 / 0.01 / 0.125 | 1,000,000 | 20 requests/min, 50/day (OpenRouter limits) |
+| 1 | `openrouter/nvidia/nemotron-3.5-lightning:free` | 0.10 / 0.40 / 0.01 / 0.125 | 1,000,000 | 20 requests/min, 50/day (Gateway free-tier limits) |
 | 2 | `google/gemini-3.8-flash` | 0.50 / 2.00 / 0.05 / 0.625 | 1,048,576 | Per-project limit, shown only in AI Studio (Gemini rate limits) |
 | 3 | `groq/openai/gpt-oss-120b` | 2.00 / 10.00 / 0.20 / 2.50 | 131,072 | About 8,000 tokens/min and 200,000/day (Groq rate limits) |
 
