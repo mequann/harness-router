@@ -1,0 +1,17 @@
+{
+  "name": "copperline-router",
+  "version": "1.0.0",
+  "description": "Cache-aware model router for the Pi coding agent (TRP2 Week 1)",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./router/index.ts"] },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "results": "node scripts/results.mjs"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "typebox": "*"
+  }
+}
