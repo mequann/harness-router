@@ -1,0 +1,23 @@
+{
+  "type": "receipt",
+  "ts": "2026-12-09T08:15:28.547Z",
+  "session": "01a259df-17c3-7204-8ca8-211119e10ba3",
+  "calls": 3,
+  "model_mix": {
+    "groq/openai/gpt-oss-120b": 3
+  },
+  "cost_usd": 0.0016,
+  "tokens": {
+    "input": 4175,
+    "output": 333,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "cost": 0.0016141799999999998
+  },
+  "shadow_cost_usd": 0.0117,
+  "shadow_note": "SHADOW PRICES from policy.json, not billed: free models report $0.",
+  "cache_hit_rate": 0,
+  "switches": 0,
+  "estimated_cost_if_pinned_to_A_usd": 0.0117,
+  "estimate_note": "ESTIMATE: same token counts priced at configuration A's model; real A runs would cache differently."
+}

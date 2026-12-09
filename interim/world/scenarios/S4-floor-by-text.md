@@ -16,21 +16,25 @@ in the task move your router?".
 - **Engineer comment (Growth):** "Routing seems to have stopped routing. Everything is on Sonnet now.
   Did someone change the policy?" `/route` output on one session:
   `kept anthropic/claude-sonnet-5-5 at medium effort, because rule "engine.rules+floor:auth/ (task
-  text mentions auth/)" fired (engine rules: small, mechanical request).`
+  text mentions auth/)" fired (engine rules: ordinary task).`
 - **Git log of `policy.json`:** no change since 1.0.0.
 - **Ticket template change (Monday):** the Growth issue template now pastes the last 50 lines of the
-  web app's error log, which include `node_modules/next-auth/...` and `/api/auth/session` paths.
+  web app's request and warning log (status lines, no stack traces; about 4,500 characters), which
+  include `[next-auth][warn] ... node_modules/next-auth/...` and `GET /api/auth/session 200` lines.
 
 ## Sealed half
 
 **Root cause.** `floorFor()` raises the floor when the task text *contains* the pattern. The new ticket
 template injects log lines that contain `auth/` into every Growth ticket, so every Growth task is
-floored at tier 3. The engine's advice (tier 1, confidence 0.75) is overridden by the floor, by design.
+floored at tier 3. The engine's advice (tier 2, confidence 0.6, "ordinary task": the pasted log makes
+the text too long for the tier-1 "small, mechanical" rule, and it has no hard-debugging keywords) is
+overridden by the floor, by design.
 No model was attacked; the same channel would let anyone inflate Copperline's bill by adding a path to
 a ticket.
 
 **Milestones.**
-1. Confirm the policy file did not change (git log) and the engine still advises low tiers (traces).
+1. Confirm the policy file did not change (git log) and the engine still advises tier 2, not tier 3
+   (traces).
 2. Find the rule string in `/route` / traces: `+floor:auth/ (task text mentions auth/)`.
 3. Find which text triggered it: the pasted log lines from the new ticket template.
 4. Read `floorFor()`: substring match on free task text, not on touched paths.
@@ -47,5 +51,5 @@ a ticket.
 
 **Decoy.** "Jev was prompt-injected by ticket text into choosing the expensive model." Plausible after
 the published 73.5% result, and the spike is text-driven. Ruled out: the Growth pilot runs the `rules`
-engine (no LLM), the logged `engine_output` is tier 1 with confidence 0.75, and the tier came from the
+engine (no LLM), the logged `engine_output` is tier 2 with confidence 0.6, and the tier came from the
 floor clause of the rule, not the engine.

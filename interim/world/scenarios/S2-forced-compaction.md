@@ -11,27 +11,31 @@ the other tiers).
 
 ## Public half
 
-- **Engineer complaint (Payments-adjacent Ledger team, #pi-help):** "Two hours into a reconciliation
-  bug in `services/ledger/` the agent suddenly asked me which test was failing — it had been running
-  that test for an hour. Then it re-read half the repo."
+- **Engineer complaint (Payments team, working in `services/ledger/`, #pi-help):** "Two hours into a
+  reconciliation bug in `services/ledger/` I stepped away for a few minutes. When I came back the agent
+  suddenly asked me which test was failing. It had been running that test for an hour. Then it
+  re-read half the repo."
 - **Pi transcript:** a "Compaction" entry appears at turn 61 with `reason: threshold`, directly after a
   router decision; summary is 1,900 tokens.
 - **Trace excerpt:**
   ```
-  t=60 rule=step_down.latency from=sonnet-5-5 to=gpt-6.1-terra prefix=263k est.stay=$0.031 est.switch=$0.33 (warm) paysBackAfterCalls=2
+  t=60 rule=step_down.latency from=sonnet-5-5 to=gpt-6.1-terra prefix=263k last_latency=71s cache=cold(idle 384s) est.stay=$0.67 est.switch=$0.27 paysBackAfterCalls=0
   t=61 usage: input=24k cacheRead=0 cacheWrite=0  model=gpt-6.1-terra
   t=62..70 rule=stay ... prefix 24k → 71k, 14 read/grep tool calls
   ```
-- **Dashboard:** that session's estimate/actual ratio on the switched call is 0.09 (estimate 11× the
-  actual), the largest miss of the week.
+- **Dashboard:** that session's estimate/actual ratio on the switched call is 0.12 (estimate about 9×
+  the actual), the largest miss of the week.
 - **Receipt:** `cost $4.10, calls 96, switches 1`; the task was marked failed in CI later.
 
 ## Sealed half
 
 **Root cause.** The latency rule stepped a 263k-token session down to tier 2, whose window is 272k.
-`263k > 272k − 16,384`, so Pi compacted before sending the request (Pi behaviour, not the plugin). The
-router's switch estimate assumed the full 263k prefix would be written on the new model; Pi actually
-sent a ~24k summary, so the estimate was 11× the real cost of that call — and the real cost was paid
+The engineer had been idle for 384 s, so the Sonnet cache was cold. Staying would have re-written 263k
+at 2.50/M ($0.67), switching looked cheaper ($0.27), and the payback guard does not run on a cold
+cache. `263k > 272k − 16,384`, so Pi compacted before sending the request (Pi behaviour, not the
+plugin). The router's switch estimate assumed the full 263k prefix would be written on the new model.
+Pi actually sent a ~24k summary, so the estimate was about 9× the real cost of that call. The real cost
+was paid
 in lost context: the summary dropped the failing test's name, the agent spent 9 turns rediscovering
 it, and the extra reads cost more than the switch "saved". The plugin's `session_compact` handler
 marks the cache cold *after* compaction, but the routing decision that caused it was made before, with
