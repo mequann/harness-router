@@ -60,9 +60,10 @@ switch). Compaction summaries are `direct` requests and stay on the last routed 
 With a virtual model, yes by construction: `route()` runs before each request and its return value is
 the model that request uses (Pi virtual models). `pi.setModel()` (used by `/route off`) changes the
 session's selected model; whether a change made mid-run applies to the very next request of the same
-run is **to be tested**: `scripts/test-next-call.sh` runs a two-tool-call task, calls `/route off`
-from a `turn_end` hook after the first call, and checks the model of the next assistant message in the
-session file. Result: PENDING (needs an API key; see KNOWN_GAPS).
+run was tested with `scripts/test-next-call.sh`. It runs a two-tool-call task, calls `pi.setModel()`
+from a `turn_end` hook after the first call, and checks which model answered the next request.
+Result on Pi 1.8.0 (9 Dec 2026, fake tiers, no key): `faux3/strong -> faux1/cheap -> faux1/cheap`.
+**The switch took effect at the very next LLM call.** Re-run with two real providers to confirm.
 
 ## Platform
 Pi `@earendil-works/pi-coding-agent` 1.8.0; Harbor 0.28.0 with its built-in `pi` adapter, extended by

@@ -9,7 +9,8 @@ export interface Policy {
   enabled: boolean;
   engine: string;
   pinned_model: string;
-  tiers: Record<string, { model: string; effort: Effort }>;
+  // price: optional shadow price (USD per M tokens) for models the catalog lists as free
+  tiers: Record<string, { model: string; effort: Effort; price?: { input: number; output: number; cacheRead: number; cacheWrite: number } }>;
   start_tier: Tier;
   cost_ceiling_usd_per_task: number;
   latency_target_ms_per_call: number;

@@ -45,3 +45,11 @@ export function estimateSwitch(cur: PricedModel, next: PricedModel, s: CacheStat
 export function usageUsd(u: { input: number; output: number; cacheRead: number; cacheWrite: number }, p: Price): number {
   return (u.input * p.input + u.output * p.output + u.cacheRead * p.cacheRead + u.cacheWrite * writePrice(p)) / M;
 }
+
+// Spend of one assistant message for the cost ceiling: shadow price when the policy gives one
+// (free models bill $0, which would make the ceiling unreachable), else the provider-billed cost.
+export function messageUsd(m: { usage?: any }, shadow?: Price): number {
+  const u = m.usage ?? {};
+  if (!shadow) return u.cost?.total ?? 0;
+  return usageUsd({ input: u.input ?? 0, output: u.output ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0 }, shadow);
+}

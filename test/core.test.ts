@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
-import { estimateSwitch, type PricedModel } from "../router/cost.ts";
+import { estimateSwitch, messageUsd, type PricedModel } from "../router/cost.ts";
 import { decide, loadPolicy, type DecideInput } from "../router/policy.ts";
 import { readSignals } from "../router/signals.ts";
 import { rulesEngine } from "../router/engines/rules.ts";
@@ -41,6 +41,14 @@ test("floor holds: engine and task text cannot push payments/ work below tier 3"
 test("cost ceiling cannot go below a floor", () => {
   const d = decide(base({ costSoFarUsd: 99, signals: sig({ touchedPaths: ["auth/session.go"] }) }));
   assert.equal(d.tier, 3);
+});
+
+test("free models: spend uses the shadow price, so the cost ceiling can fire", () => {
+  const msg = { usage: { input: 400_000, output: 100_000, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } } };
+  assert.equal(messageUsd(msg), 0); // billed: free
+  const spent = messageUsd(msg, { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 }); // 0.8 + 1.0
+  assert.equal(spent, 1.8);
+  assert.equal(decide(base({ costSoFarUsd: spent })).rule.startsWith("cost_ceiling"), true);
 });
 
 test("step up on repeated failed commands, even on a warm cache", () => {

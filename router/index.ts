@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
-import { estimateSwitch, usageUsd, type PricedModel } from "./cost.ts";
+import { estimateSwitch, messageUsd, usageUsd, type PricedModel } from "./cost.ts";
 import { jevEngine } from "./engines/jev.ts";
 import { rulesEngine } from "./engines/rules.ts";
 import type { Engine, EngineAdvice, Tier } from "./engines/types.ts";
@@ -44,9 +44,14 @@ export default function (pi: any) {
     if (!m) throw new Error(`router: model ${key} is not in Pi's catalog`);
     return m;
   };
-  const priced = (m: any): PricedModel => ({ key: `${m.provider}/${m.id}`, cost: m.cost, cacheLifetimeS: m.promptCache?.short ?? 300 });
+  // A tier's optional "price" (shadow price) replaces the catalog price in estimates; used for free models, which report $0.
+  const shadow = (key: string) => Object.values(policy.tiers).find((t) => t.model === key && t.price)?.price;
+  const priced = (m: any): PricedModel => {
+    const key = `${m.provider}/${m.id}`;
+    return { key, cost: shadow(key) ?? m.cost, cacheLifetimeS: m.promptCache?.short ?? 300 };
+  };
   const tierModel = (ctx: any, t: Tier) => find(ctx, policy.tiers[String(t)].model);
-  const costSoFar = (ctx: any) => branchAssistants(ctx).reduce((s, m) => s + (m.usage?.cost?.total ?? 0), 0);
+  const costSoFar = (ctx: any) => branchAssistants(ctx).reduce((s, m) => s + messageUsd(m, shadow(`${m.provider}/${m.model}`)), 0);
   const branchAssistants = (ctx: any): any[] =>
     (ctx.sessionManager.getBranch?.() ?? []).flatMap((e: any) => (e.type === "message" && e.message?.role === "assistant" ? [e.message] : []));
 
@@ -123,7 +128,10 @@ export default function (pi: any) {
     if (m?.role !== "assistant" || !pending) return;
     lastCallEnd = Date.now(); lastLatency = lastCallEnd - callStart;
     const u = m.usage ?? {};
-    pending.usage = { input: u.input ?? 0, output: u.output ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0, cost_usd: u.cost?.total ?? 0, latency_ms: lastLatency, model: `${m.provider}/${m.model}` };
+    const key = `${m.provider}/${m.model}`;
+    pending.usage = { input: u.input ?? 0, output: u.output ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0, cost_usd: u.cost?.total ?? 0, latency_ms: lastLatency, model: key };
+    const sp = shadow(key);
+    if (sp) (pending.usage as any).shadow_cost_usd = usageUsd({ input: u.input ?? 0, output: u.output ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0 }, sp);
     writeRecord(dir, session, pending);
     recent.push(pending); if (recent.length > 50) recent.shift();
     pending = null;
@@ -133,17 +141,21 @@ export default function (pi: any) {
     const msgs = branchAssistants(ctx);
     const mix: Record<string, number> = {};
     const tot = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+    let shadowTotal = 0, anyShadow = false;
     for (const m of msgs) {
       const k = `${m.provider}/${m.model}`; mix[k] = (mix[k] ?? 0) + 1;
       const u = m.usage ?? {};
       tot.input += u.input ?? 0; tot.output += u.output ?? 0; tot.cacheRead += u.cacheRead ?? 0; tot.cacheWrite += u.cacheWrite ?? 0; tot.cost += u.cost?.total ?? 0;
+      const sp = shadow(k);
+      if (sp) { anyShadow = true; shadowTotal += usageUsd({ input: u.input ?? 0, output: u.output ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0 }, sp); }
     }
     const prompt = tot.input + tot.cacheRead + tot.cacheWrite;
     let pinnedA: number | null = null;
-    try { pinnedA = usageUsd(tot, find(ctx, policy.tiers["3"].model).cost); } catch {}
+    try { pinnedA = usageUsd(tot, priced(find(ctx, policy.tiers["3"].model)).cost); } catch {}
     return {
       type: "receipt", ts: new Date().toISOString(), session, calls: msgs.length, model_mix: mix,
       cost_usd: +tot.cost.toFixed(4), tokens: tot,
+      ...(anyShadow ? { shadow_cost_usd: +shadowTotal.toFixed(4), shadow_note: "SHADOW PRICES from policy.json, not billed: free models report $0." } : {}),
       cache_hit_rate: prompt ? +(tot.cacheRead / prompt).toFixed(3) : 0,
       switches: recent.filter((r) => r.switched).length,
       estimated_cost_if_pinned_to_A_usd: pinnedA == null ? null : +pinnedA.toFixed(4),

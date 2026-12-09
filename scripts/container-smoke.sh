@@ -15,8 +15,11 @@ echo "3. Plugin loads into Pi and registers router/auto"
 pi -e "$P/router/index.ts" --list-models auto >/tmp/list.log 2>&1
 grep -qE 'router[[:space:]/]+auto|^router' /tmp/list.log && ok "router/auto is listed" || { bad "router/auto not listed"; cat /tmp/list.log; }
 
-echo "4. A real routed task (needs keys for the models in policy.json)"
-if [ -z "${ANTHROPIC_API_KEY:-}${OPENAI_API_KEY:-}${DEEPSEEK_API_KEY:-}${OPENROUTER_API_KEY:-}" ]; then
+echo "   Policy in use: ${ROUTER_POLICY:-$P/policy.json}"
+node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const t of ["1","2","3"])console.log("     tier "+t+": "+p.tiers[t].model+(p.tiers[t].price?"  (shadow price)":""))' "${ROUTER_POLICY:-$P/policy.json}"
+
+echo "4. A real routed task (needs keys for the models in the policy)"
+if [ -z "${ANTHROPIC_API_KEY:-}${OPENAI_API_KEY:-}${DEEPSEEK_API_KEY:-}${OPENROUTER_API_KEY:-}${GEMINI_API_KEY:-}${NVIDIA_API_KEY:-}${OPENCODE_API_KEY:-}${COPILOT_GITHUB_TOKEN:-}${CLOUDFLARE_API_KEY:-}" ]; then
   echo "  SKIP  no API key in the environment"
 else
   rm -rf /tmp/task && mkdir /tmp/task && cd /tmp/task && git init -q
@@ -32,8 +35,8 @@ else
       const d=recs.filter(r=>r.type==="decision");
       console.log("        loaded record:", recs.some(r=>r.type==="loaded"));
       console.log("        decisions:", d.length);
-      for (const r of d) console.log("        ", r.reason.padEnd(12), r.to.padEnd(32), r.rule, "| cost $"+(r.usage?.cost_usd??0).toFixed(4));
-      const rc=recs.find(r=>r.type==="receipt"); if(rc) console.log("        receipt:", JSON.stringify({cost:rc.cost_usd,mix:rc.model_mix,cache_hit:rc.cache_hit_rate,pinnedA:rc.estimated_cost_if_pinned_to_A_usd}));
+      for (const r of d) console.log("        ", r.reason.padEnd(12), r.to.padEnd(46), r.rule, "| billed $"+(r.usage?.cost_usd??0).toFixed(4)+(r.usage?.shadow_cost_usd!=null?" shadow $"+r.usage.shadow_cost_usd.toFixed(4):""));
+      const rc=recs.find(r=>r.type==="receipt"); if(rc) console.log("        receipt:", JSON.stringify({billed:rc.cost_usd,shadow:rc.shadow_cost_usd,mix:rc.model_mix,cache_hit:rc.cache_hit_rate,pinnedA:rc.estimated_cost_if_pinned_to_A_usd}));
     ' "$f"
     [ -f hello.py ] && ok "agent created hello.py" || bad "hello.py not created (see /tmp/pi.err)"
   else
