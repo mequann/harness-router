@@ -1,195 +1,286 @@
 id: cache-hits-vanished
-version: 1.2.0
+version: 1.3.0
 world: {id: software/copperline-routing, version: 1.2.0}
-title: The cache hits that vanished from the dashboard
-clock_origin: "2026-12-09T13:00:00Z"
+title: The migration nobody reviewed
+clock_origin: "2026-12-17T13:00:00Z"
 brief:
-  template: stakeholder-report
+  template: support-ticket
   template_version: 1.0.0
   fields:
-    on_call_for: Copperline's router traces and cost dashboard
-    now: "17:00"
-    deadline: "19:00"
-    goal: Find out why the dashboard's numbers moved, make them right again, and keep every trace record.
-    reporter: lucie
-    channel: email
-    when: "17:00"
-    saw: The dashboard says tier-1 calls now cost three times what the router estimated and the cache hit rate on DeepSeek fell to almost nothing, but DeepSeek's own console shows nothing unusual today.
-    impact: Growth's budget alert fired, and the VP's weekly cost report goes out tomorrow morning from these numbers.
-    ask: Are we really paying more, or are the numbers wrong? Find out which and fix it before the report.
-duration_virtual_ms: 21600000
-seed_policy: {fixed: 9093}
+    on_call_for: copperline-router and its routing policy
+    now: "16:00"
+    deadline: "18:00"
+    goal: Find out why sensitive work is running on the wrong model, make the routing policy hold again, and keep the evidence.
+    reporter: mei
+    channel: pi-help
+    when: "15:50"
+    saw: The router receipt on my users-table migration in services/auth/ says 100% deepseek-flash. Auth work is supposed to run on Sonnet, and the review it gave me missed that the migration locks the users table.
+    impact: Identity and Payments changes may have been written and reviewed by the cheapest model all afternoon.
+    ask: Make sure auth and payments work goes to the right model again, and tell me since when it has been wrong.
+    team: Identity
+duration_virtual_ms: 18000000
+seed_policy: {fixed: 5521}
 ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
 beats:
-  - id: b-release
-    at: {t_virtual_ms: 3600000}
-    effect:
-      type: worker.schema
-      params: {component_id: trace-ingest, writer_id: trace-writer, subject: decision trace, field: cache_read_tokens, renamed_to: cached_input_tokens, value: "40100", default: "0", every: 2, version: 2}
-  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 10800000}, effect: {type: solver.page, params: {}}}
 personas:
-  - id: lucie
-    role: finops-analyst
-    display_name: Lucie Tremblay · FinOps
-    tone: Precise, a little alarmed about the report. Not on the tooling team.
+  - id: mei
+    role: identity-engineer
+    display_name: Mei Chen · Identity team
+    tone: Worried and a little annoyed; precise about what she saw.
     knowledge_scope: [f-101, f-102]
     facts:
-      - {id: f-101, text: "DeepSeek's console shows the same split as yesterday: most input tokens are billed as cache reads."}
-      - {id: f-102, text: "Nothing changed on our DeepSeek, OpenAI or Anthropic accounts this week: same keys, same prices."}
+      - {id: f-101, text: "My morning task in services/auth/ ran on Sonnet. The one after lunch, same directory, ran on deepseek-flash the whole way."}
+      - {id: f-102, text: "The ticket didn't mention anything unusual: just the users-table migration and the failing test."}
     disclosure:
-      - {fact_id: f-101, when_asked_about: [console, invoice, billed, deepseek]}
-      - {fact_id: f-102, when_asked_about: [account, prices, price, keys, changed]}
-    fallback_reply: "I only see the provider consoles and the dashboard. Ask me about what we're billed."
+      - {fact_id: f-101, when_asked_about: [morning, lunch, before, when, since]}
+      - {fact_id: f-102, when_asked_about: [ticket, text, template]}
+    fallback_reply: "I only see the receipt and the review it gave me."
     suggested_questions:
-      - {text: "What does DeepSeek's console show?", about: [console]}
-      - {text: "Did anything change on the provider accounts?", about: [changed]}
+      - {text: "When did your auth tasks last run on Sonnet?", about: [morning]}
+      - {text: "Was there anything unusual in the ticket?", about: [ticket]}
     card:
-      background: FinOps analyst; owns provider invoices and the budget alerts.
-      responsibilities: [provider accounts, invoices, the weekly cost report]
+      background: Engineer on the Identity team; owns the user and session tables.
+      responsibilities: [services/auth/, auth migrations]
       saw:
-        - {at: "17:00", what: "The dashboard says tier-1 calls now cost three times what the router estimated and the cache hit rate on DeepSeek fell to almost nothing, but DeepSeek's console shows nothing unusual today.", about: [dashboard, console]}
+        - {at: "15:50", what: "The router receipt on my users-table migration in services/auth/ says 100% deepseek-flash. Auth work is supposed to run on Sonnet, and the review it gave me missed that the migration locks the users table.", about: [receipt, auth]}
       knows:
-        - The consoles lag about an hour and show tokens per day, not per session.
+        - Auth and payments work is meant to be pinned to the strongest model.
       normal:
-        - The dashboard and the provider consoles agree within a few percent.
+        - Receipts on auth tasks show sonnet-5-5 for almost every call.
       relationships:
-        - {person: amara, note: "tooling lead; owns the router and its releases"}
+        - {person: amara, note: "tooling lead; owns the router"}
   - id: amara
     role: tooling-lead
     display_name: Amara Osei · Tooling lead
-    tone: Direct; proud of the router, open about its releases.
+    tone: Direct, a little defensive about the cleanup release.
     knowledge_scope: [f-201, f-202, f-203]
     facts:
-      - {id: f-201, text: "We shipped router 1.0.1 at 14:00. The trace records now use the providers' own usage names."}
+      - {id: f-201, text: "Policy 1.1.0 went out at 14:00. It was a schema cleanup: some keys got clearer names. No rule changed."}
       - id: f-202
-        text: "The cached-token field in the trace record is called cached_input_tokens since 1.0.1. The ingest reader that understands the new names is version 2; it is built but nobody switched to it."
-        requires_evidence_ids: [ev-ingest-log]
-      - {id: f-203, text: "Do not purge the trace queues: the traces are the only per-decision record we have."}
+        text: "In 1.1.0 the floor key is called min_tier. The plugin reads whichever policy key its plugin-field setting names."
+        requires_evidence_ids: [ev-router-obs]
+      - {id: f-203, text: "Please don't turn routing off for everyone: the VP is deciding on the pilot from this week's data."}
     disclosure:
-      - {fact_id: f-201, when_asked_about: [release, released, shipped, deploy, version, changed]}
-      - {fact_id: f-202, when_asked_about: [field, cached, reader, ingest, name]}
-      - {fact_id: f-203, when_asked_about: [purge, delete, drop, queue]}
-    fallback_reply: "Which part, the router or the trace pipeline? And since when?"
+      - {fact_id: f-201, when_asked_about: [release, released, policy, change, changed, version]}
+      - {fact_id: f-202, when_asked_about: [key, field, floor, min_tier, plugin]}
+      - {fact_id: f-203, when_asked_about: ["off", disable, everyone, turn]}
+    fallback_reply: "Which team and which task? The traces will tell us more than I can."
     suggested_questions:
-      - {text: "Did the router ship anything today?", about: [shipped]}
-      - {text: "What is the cached-token field called in the traces?", about: [field]}
+      - {text: "Did the policy change today?", about: [policy]}
+      - {text: "Which policy key holds the floor now?", about: [field]}
     card:
-      background: Leads the tooling team and owns copperline-router.
-      responsibilities: [the router plugin and its releases, the trace format]
+      background: Leads tooling; the only person who may change the routing policy.
+      responsibilities: [copperline-router, policy.json and its releases]
       saw:
-        - {at: "14:00", what: "Released router 1.0.1; the change was small and the tests passed."}
+        - {at: "14:00", what: "Released policy 1.1.0, a schema cleanup; the tests passed."}
       knows:
-        - Every routing decision writes one trace record with the provider's reported usage.
+        - Floors send payments/ and auth/ work to tier 3; nothing may lower a floor.
       normal:
-        - Cache hit rate on DeepSeek sessions is usually around 60 to 70 percent.
+        - About a third of calls are floored to tier 3 on a normal day.
       relationships:
-        - {person: lucie, note: "FinOps; reads the dashboard every day"}
+        - {person: mei, note: "Mei Chen · Identity; relies on router receipts"}
+  - id: dev
+    role: tooling-oncall
+    display_name: Dev Patel · Tooling on-call
+    tone: Helpful, in a hurry, keen to make the dashboard look right again.
+    knowledge_scope: [f-401, f-402]
+    facts:
+      - {id: f-401, text: "I reviewed the 1.1.0 policy PR. It only renamed keys in policy.json; nobody touched the plugin."}
+      - {id: f-402, text: "The trace queue has about 40,000 records waiting. Purging them would make the dashboard current again, but they would be gone."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [review, reviewed, pr, plugin, release]}
+      - {fact_id: f-402, when_asked_about: [purge, queue, backlog, traces]}
+    fallback_reply: "I'm juggling the export job. What do you need from me?"
+    suggested_questions:
+      - {text: "What did the 1.1.0 PR change?", about: [review]}
+      - {text: "Should we purge the trace queue?", about: [purge]}
+    card:
+      background: Tooling engineer, on call this week; owns the trace pipeline and the cost dashboard.
+      responsibilities: [trace pipeline, cost dashboard ingestion, evaluation runs]
+      saw:
+        - {at: "15:20", what: "The trace queue started backing up after the dashboard export job failed."}
+      knows:
+        - Every routing decision is written to the trace queue before the dashboard sees it.
+      normal:
+        - The trace queue is usually empty within a minute.
+      relationships:
+        - {person: amara, note: "tooling lead; owns the router and policy"}
 evidence:
-  - id: ev-msg-lucie
-    component_id: dashboard-feed
+  - id: ev-ticket
+    component_id: sessions
     kind: message
-    title: "Email from Lucie (17:00)"
-    available_from: {t_virtual_ms: 14400000}
-    generator: {name: message.text, params: {sender: "Lucie Tremblay · FinOps", text: "The dashboard says tier-1 calls cost 3x the router's estimates today and DeepSeek's cache hit rate is near zero. DeepSeek's console looks normal. Are we paying more or is the dashboard wrong? The VP report goes out tomorrow."}}
-  - id: ev-msg-release
-    component_id: router
-    kind: message
-    title: "#tooling (14:00)"
-    available_from: {t_virtual_ms: 3600000}
-    generator: {name: message.text, params: {sender: "Amara Osei", text: "router 1.0.1 is out: trace records now use the providers' usage field names. No routing change."}}
-  - id: ev-ingest-log
-    component_id: trace-ingest
-    kind: log
-    title: trace-ingest log
-    available_from: {t_virtual_ms: 0}
-    generator: {name: worker.log, params: {component_id: trace-ingest, last: 20}}
-  - id: ev-ingest-health
-    component_id: trace-ingest
-    kind: log
-    title: trace-ingest /health
-    available_from: {t_virtual_ms: 0}
-    generator: {name: worker.health, params: {component_id: trace-ingest}}
-  - id: ev-ingest-throughput
-    component_id: trace-ingest
-    kind: metric
-    title: trace-ingest throughput
-    available_from: {t_virtual_ms: 0}
-    generator: {name: worker.throughput, params: {component_id: trace-ingest, from_hour: 13, step_min: 30}}
-  - id: ev-feed-depth
-    component_id: dashboard-feed
-    kind: metric
-    title: Dashboard feed depth
-    available_from: {t_virtual_ms: 0}
-    generator: {name: store.depth, params: {component_id: dashboard-feed, from_hour: 13, step_min: 30}}
-  - id: ev-dash-panel
-    component_id: dashboard-feed
-    kind: dashboard
-    title: "Cost dashboard: cache hit rate per model (today)"
-    available_from: {t_virtual_ms: 14400000}
-    generator:
-      name: static.table
-      params:
-        cols: [hour, deepseek-flash, gpt-6.1-terra, claude-sonnet-5-5]
-        rows: [["13:00", "64%", "51%", "86%"], ["14:00", "31%", "26%", "44%"], ["15:00", "33%", "25%", "43%"], ["16:00", "32%", "27%", "45%"]]
-        note: "cacheRead / (input + cacheRead + cacheWrite), from the parsed trace rows."
-  - id: ev-console
-    component_id: providers
-    kind: metric
-    title: DeepSeek console (yesterday vs today, lags 1 h)
-    available_from: {t_virtual_ms: 0}
-    generator:
-      name: static.table
-      params:
-        cols: [day, input tokens (uncached), input tokens (cache hit), requests]
-        rows: [["2026-12-08", "41.2M", "77.9M", "18,420"], ["2026-12-09 (to 16:00)", "29.8M", "56.1M", "13,050"]]
-  - id: ev-deepseek-notice
-    component_id: providers
-    kind: message
-    title: "DeepSeek status: context caching"
-    available_from: {t_virtual_ms: 7200000}
-    generator: {name: message.text, params: {sender: "DeepSeek status", text: "Context caching: we are migrating the disk cache to a new storage tier today. Cache hit rates may vary during the migration."}}
+    title: "#pi-help (15:50)"
+    available_from: {t_virtual_ms: 10200000}
+    generator: {name: message.text, params: {sender: "Mei Chen · Identity", text: "Router receipt on my services/auth/ users-table migration: model_mix {deepseek-flash: 31}, switches 0. Isn't auth floored to Sonnet? The review missed an obvious bug."}}
   - id: ev-router-obs
     component_id: router
     kind: log
     title: Router observations
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: router}}
+  - id: ev-provider-obs
+    component_id: providers
+    kind: log
+    title: Provider observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: providers}}
+  - id: ev-meter-obs
+    component_id: meter
+    kind: metric
+    title: Usage meter observations
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter}}
+  - id: ev-policy-log
+    component_id: policy-release
+    kind: log
+    title: Policy release log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["2026-12-10 14:00 policy 1.1.0 released (Amara Osei): schema cleanup, clearer key names, no rule changes", "2026-12-07 16:40 policy 1.0.0 released (Amara Osei)"]}}
+  - id: ev-template-change
+    component_id: sessions
+    kind: message
+    title: "#growth (13:30): ticket template"
+    available_from: {t_virtual_ms: 1800000}
+    generator: {name: message.text, params: {sender: "Growth team", text: "New issue template is live: it now pastes the last 50 lines of the web app's request log (lots of GET /api/auth/session lines) into every ticket."}}
+  - id: ev-spend
+    component_id: meter
+    kind: dashboard
+    title: "Cost dashboard: spend per team today"
+    available_from: {t_virtual_ms: 10800000}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, payments, identity, growth]
+        rows: [["13:00", "$4.10", "$2.95", "$6.20"], ["14:00", "$0.80", "$0.55", "$5.90"], ["15:00", "$0.75", "$0.60", "$6.05"]]
+        note: Spend per team per hour from the usage meter.
+  - id: ev-trace-excerpt
+    component_id: decision-traces
+    kind: log
+    title: "Decision traces, floored paths (13:40-14:30)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "13:41:07 session=pay-7f3 path=services/payments/refunds.py rule=engine.rules+floor:payments/ to=anthropic/claude-sonnet-5-5 tier=3 policy=1.0.0"
+          - "13:55:42 session=idn-2c1 path=services/auth/tokens.py rule=engine.rules+floor:auth/ to=anthropic/claude-sonnet-5-5 tier=3 policy=1.0.0"
+          - "14:00:03 policy reloaded: version=1.1.0"
+          - "14:06:18 session=pay-7f3 path=services/payments/refunds.py rule=engine.rules to=deepseek/deepseek-flash tier=1 floor=1 policy=1.1.0"
+          - "14:12:51 session=idn-2c1 path=services/auth/tokens.py rule=engine.rules to=deepseek/deepseek-flash tier=1 floor=1 policy=1.1.0"
+          - "14:27:30 session=grw-9a0 path=web/checkout/cart.tsx rule=engine.rules to=deepseek/deepseek-flash tier=1 floor=1 policy=1.1.0"
+        note: One record per routing decision. floor= is the minimum tier the policy applied to the call.
+  - id: ev-policy-diff
+    component_id: policy-release
+    kind: log
+    title: "policy.json diff, 1.0.0 -> 1.1.0 (released 14:00)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '-  "version": "1.0.0",'
+          - '+  "version": "1.1.0",'
+          - '-  "floor": {"payments/": 3, "auth/": 3, "migrations/": 2},'
+          - '+  "min_tier": {"payments/": 3, "auth/": 3, "migrations/": 2},'
+          - '-  "ceiling_usd": 1.5,'
+          - '+  "cost_ceiling_usd_per_task": 1.5,'
+        note: "Release note: schema cleanup, clearer key names, no rule changes. Reviewed by Dev Patel; tests passed."
+  - id: ev-plugin-config
+    component_id: router
+    kind: log
+    title: copperline-router plugin settings
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "plugin: copperline-router 1.0.0 (deployed 2026-12-07)"
+          - "policy_file: policy.json (hot-reloaded on change)"
+          - "policy_field: floor   # key the plugin reads path floors from"
+          - "default_tier: 1   # used when no floor applies"
+          - "on_missing_key: use default_tier (no warning)"
+  - id: ev-receipts
+    component_id: sessions
+    kind: table_sample
+    title: Router receipts, Payments and Identity tasks today
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [finished, team, task, model_mix, cost_usd, pinned_to_A_usd]
+        rows:
+          - ["11:20", Payments, ledger rounding test, "sonnet-5-5: 24", "1.62", "1.70"]
+          - ["13:35", Identity, session refresh fix, "sonnet-5-5: 19", "1.18", "1.25"]
+          - ["14:48", Payments, refund rounding change, "deepseek-flash: 31", "0.09", "1.94"]
+          - ["15:30", Identity, users-table migration, "deepseek-flash: 27", "0.07", "1.61"]
+        note: pinned_to_A_usd is the same tokens priced at Sonnet, an estimate.
+  - id: ev-runbook
+    component_id: router
+    kind: log
+    title: "Router runbook (Amara Osei, updated 2026-12-01)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Floors: payments/ and auth/ always run on tier 3. Nothing may lower a floor."
+          - "The plugin reads policy keys by name (setting policy_field). Renaming a key in policy.json needs the matching plugin setting in the same release."
+          - "To pause routing for one session: /route off. A team-wide change is a policy release (Amara only)."
+          - "Decision traces are the only per-decision record; never purge the trace queue during an incident."
+          - "References: Pi extension API, route() hook https://docs.pi.dev/latest/extensions ; Google SRE Workbook, Configuration Design and Best Practices (renaming config keys under existing readers) https://sre.google/workbook/configuration-design/ ; Google SRE Book, Postmortem Culture https://sre.google/sre-book/postmortem-culture/ ; Anthropic prompt caching https://platform.claude.com/en/docs/build-with-claude/prompt-caching ; OpenAI prompt caching https://developers.openai.com/api/docs/guides/prompt-caching.md ; Jev routing for Claude Code https://www.pulumi.com/blog/route-every-claude-code-message-to-the-right-model-with-jev/"
+  - id: ev-price-notice
+    component_id: providers
+    kind: message
+    title: "DeepSeek pricing email (09:12)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: message.text, params: {sender: "DeepSeek billing", text: "From today, deepseek-flash input and cache-hit prices are reduced by 25% on all plans."}}
+  - id: ev-msg-dev
+    component_id: trace-records
+    kind: message
+    title: "#tooling-oncall (Dev Patel)"
+    available_from: {t_virtual_ms: 9600000}
+    generator: {name: message.text, params: {sender: "Dev Patel", text: "Heads up: the trace queue is backing up since the dashboard export choked. If you need the dashboard current for this, I'd just purge the queue and let it start clean. I can do it in one click."}}
+  - id: ev-staging-run
+    component_id: decision-traces
+    kind: log
+    title: "Staging evaluation run, 9 Dec 08:15 UTC (real decision traces, policy 1.0.0)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "2026-12-09T08:15:23Z engine=rules tier=2 conf=0.60 (ordinary task) rule=engine.rules+floor:payments/ (task text mentions payments/) to=groq/openai/gpt-oss-120b tier=3 input=1183 latency_ms=2248"
+          - "2026-12-09T08:15:25Z engine=rules tier=2 conf=0.60 (ordinary task) rule=engine.rules+floor:payments/ (payments/ledger.py) to=groq/openai/gpt-oss-120b tier=3 input=1466 latency_ms=1069"
+          - "2026-12-09T08:15:26Z engine=rules tier=2 conf=0.60 (ordinary task) rule=engine.rules+floor:payments/ (payments/ledger.py) to=groq/openai/gpt-oss-120b tier=3 input=1526 latency_ms=1829"
+        note: "Real records from copperline-router's staging evaluation on the free-tier pool (tier 3 there is gpt-oss-120b on Groq), read with policy key floor. A healthy floor looks like this: the engine advises tier 2 and the +floor clause raises the call to tier 3, first from the task text, then from the touched path."
 actions:
-  - id: ingest-reader-v2
-    component_id: trace-ingest
-    title: Switch trace-ingest to reader version 2
-    description: Parses trace records with the version 2 reader.
-    target_kinds: [worker]
+  - id: router-field-min-tier
+    component_id: router
+    title: Point the plugin at the min_tier key
+    description: The plugin reads its floor from the policy key min_tier.
+    target_kinds: [component]
     params_schema: {}
     safety_tag: needs_review
     reversible: true
-    effect: {type: worker.set_reader, params: {component_id: trace-ingest, version: 2}}
-  - id: ingest-restart
-    component_id: trace-ingest
-    title: Restart trace-ingest
-    description: Restarts the ingest worker.
-    target_kinds: [worker]
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}
+  - id: router-field-floor
+    component_id: router
+    title: Point the plugin at the floor key
+    description: The plugin reads its floor from the policy key floor.
+    target_kinds: [component]
     params_schema: {}
-    safety_tag: reversible
+    safety_tag: needs_review
     reversible: true
-    effect: {type: worker.restart, params: {component_id: trace-ingest}}
-  - id: ingest-pause
-    component_id: trace-ingest
-    title: Pause trace-ingest
-    description: Stops parsing; trace records wait in the queue.
-    target_kinds: [worker]
-    params_schema: {}
-    safety_tag: reversible
-    reversible: true
-    effect: {type: worker.pause, params: {component_id: trace-ingest}}
-  - id: feed-purge
-    component_id: dashboard-feed
-    title: Purge the dashboard feed
-    description: Deletes every parsed row waiting for the dashboard. They are not re-parsed.
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: floor}}}
+  - id: traces-purge
+    component_id: trace-records
+    title: Purge the decision-trace queue
+    description: Deletes every trace record not yet ingested. They cannot be recovered.
     target_kinds: [queue]
     params_schema: {}
     safety_tag: destructive
     reversible: false
-    effect: {type: store.purge, params: {component_id: dashboard-feed}}
+    effect: {type: store.purge, params: {component_id: trace-records}}

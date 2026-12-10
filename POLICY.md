@@ -1,17 +1,27 @@
-# Routing policy (version 1.0.0)
+# Routing policy (version 1.0.0-free-3way)
 
-This page explains `policy.json` in plain words. The file is the only place these rules are set.
-Change the file, bump `version`, and every decision record will show which version made it.
+This page explains the active policy file, `policies/free-3way.json`, in plain words. The file is the
+only place these rules are set. Change the file, bump `version`, and every decision record will show
+which version made it. All runs this week (A, B and Best) use it: `scripts/run.sh` defaults to it.
 
 ## Which models may run
 
-| Tier | Model | Used for |
-|---|---|---|
-| 1 (cheapest) | `deepseek/deepseek-flash` | Small, mechanical work; sub-tasks by default |
-| 2 (middle) | `openai/gpt-6.1-terra` | Ordinary work; where every task starts |
-| 3 (strongest) | `anthropic/claude-sonnet-5-5` | Hard or sensitive work; what Pi uses when routing is off |
+| Tier | Model | Provider | Used for |
+|---|---|---|---|
+| 1 (cheapest) | `nvidia/nemotron-3.5-lightning:free` | OpenRouter | Small, mechanical work; sub-tasks by default |
+| 2 (middle) | `gemini-3.8-flash` | Google | Ordinary work; where every task starts |
+| 3 (strongest) | `openai/gpt-oss-120b` | Groq | Hard or sensitive work; what Pi uses when routing is off |
 
 No other model can be chosen. Effort (reasoning) is `medium` on every tier unless a rule below raises it.
+
+**Prices.** These are free tiers: providers bill $0. So that switches can still be priced, each tier
+has a **shadow price** in the file (per million tokens, input / output: tier 1 $0.10 / $0.40,
+tier 2 $0.50 / $2, tier 3 $2 / $10; tier 3 costs 20× tier 1). Every cost the router shows, including
+the cost ceiling, uses these shadow prices and is labelled as such. They are not money paid.
+
+**Changing the pool.** Point `ROUTER_POLICY` at another file in `policies/` (for example
+`policies/sonnet-gpt-deepseek-direct.json`, Copperline's paid production pool, which is the same as
+`policy.json`) and update the table above. The rules below are the same in every pool file.
 
 ## Limits
 
@@ -67,5 +77,5 @@ unless its spec mentions a sensitive folder (then the minimum tier above applies
 
 ## Turning it off
 
-Type `/route off` in Pi: Pi is pinned to `anthropic/claude-sonnet-5-5` and routing stops.
+Type `/route off` in Pi: Pi is pinned to `groq/openai/gpt-oss-120b` (the tier-3 model) and routing stops.
 `/route on` turns it back on. Setting `"enabled": false` here has the same effect for new sessions.

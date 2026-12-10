@@ -7,7 +7,7 @@ The Brier score is computed against PREDICTIONS.md as committed at the interim:
 
 | Scenario | p | Happened (0/1) | Evidence |
 |---|---|---|---|
-| S1 | 0.45 | | |
+| S1 | 0.15 | | |
 | S2 | 0.05 | | |
-| S3 | 0.70 | | |
+| S3 | 0.95 | | |
 | S4 | 0.25 | | |

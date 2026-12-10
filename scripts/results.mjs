@@ -8,6 +8,10 @@ import { join, dirname } from "node:path";
 const runsDir = process.argv[2] ?? "runs";
 const heldout = [...new Set(readFileSync(process.argv[3] ?? "HELDOUT.md", "utf8").match(/[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-\d+/g) ?? [])];
 const CONFIGS = ["A", "B", "Best"];
+// Free models bill $0: price their reported tokens at the policy file's shadow prices (USD per 1M tokens).
+const POLICY = process.env.ROUTER_POLICY ?? "policies/free-3way.json";
+const SHADOW = Object.fromEntries(Object.values(JSON.parse(readFileSync(POLICY, "utf8")).tiers).filter((t) => t.price).map((t) => [t.model, t.price]));
+let usedShadow = false;
 
 const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
 const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -24,10 +28,15 @@ function session(trialDir) {
       const ts = e.timestamp ? Date.parse(e.timestamp) : null;
       const m = e.message, usage = e.type === "usage" ? e.usage : m?.role === "assistant" ? m.usage : e.type === "compaction" ? e.usage : null;
       if (usage) {
+        const src = m ?? e, sp = SHADOW[`${src.provider}/${src.model}`];
+        const c = sp
+          ? { cacheRead: (usage.cacheRead ?? 0) * sp.cacheRead / 1e6, input: (usage.input ?? 0) * sp.input / 1e6, cacheWrite: (usage.cacheWrite ?? 0) * sp.cacheWrite / 1e6, output: (usage.output ?? 0) * sp.output / 1e6 }
+          : usage.cost ?? {};
+        if (sp) usedShadow = true;
         // cache writes are billed as (premium) uncached input
-        u.cachedInputUsd += usage.cost?.cacheRead ?? 0;
-        u.uncachedInputUsd += (usage.cost?.input ?? 0) + (usage.cost?.cacheWrite ?? 0);
-        u.outputUsd += usage.cost?.output ?? 0;
+        u.cachedInputUsd += c.cacheRead ?? 0;
+        u.uncachedInputUsd += (c.input ?? 0) + (c.cacheWrite ?? 0);
+        u.outputUsd += c.output ?? 0;
         u.cacheRead += usage.cacheRead ?? 0; u.input += usage.input ?? 0; u.cacheWrite += usage.cacheWrite ?? 0;
       }
       if (m?.role === "assistant") {
@@ -62,6 +71,7 @@ for (const cfg of CONFIGS) {
 }
 
 console.log(`Held-out ids: ${heldout.length}\n`);
+if (usedShadow) console.log(`Costs are at SHADOW PRICES from ${POLICY} (free tiers bill $0), not money paid.\n`);
 console.log("| Config | Passed | $/passed task (total) | cached input | uncached input (incl. cache writes) | output | Cache hit rate | Median latency/LLM call (ms) | Median wall-clock/task (s) | Switches |");
 console.log("|---|---|---|---|---|---|---|---|---|---|");
 rows.forEach((r) => console.log(r));

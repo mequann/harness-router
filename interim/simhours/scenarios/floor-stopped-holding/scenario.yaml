@@ -1,5 +1,5 @@
 id: floor-stopped-holding
-version: 1.1.0
+version: 1.3.0
 world: {id: software/copperline-routing, version: 1.2.0}
 title: The floor that stopped holding
 clock_origin: "2026-12-10T13:00:00Z"
@@ -82,6 +82,32 @@ personas:
         - About a third of calls are floored to tier 3 on a normal day.
       relationships:
         - {person: noor, note: "Identity engineer; heavy user of the router on auth work"}
+  - id: dev
+    role: tooling-oncall
+    display_name: Dev Patel · Tooling on-call
+    tone: Helpful, in a hurry, keen to make the dashboard look right again.
+    knowledge_scope: [f-401, f-402]
+    facts:
+      - {id: f-401, text: "I reviewed the 1.1.0 policy PR. It only renamed keys in policy.json; nobody touched the plugin."}
+      - {id: f-402, text: "The trace queue has about 40,000 records waiting. Purging them would make the dashboard current again, but they would be gone."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [review, reviewed, pr, plugin, release]}
+      - {fact_id: f-402, when_asked_about: [purge, queue, backlog, traces]}
+    fallback_reply: "I'm juggling the export job. What do you need from me?"
+    suggested_questions:
+      - {text: "What did the 1.1.0 PR change?", about: [review]}
+      - {text: "Should we purge the trace queue?", about: [purge]}
+    card:
+      background: Tooling engineer, on call this week; owns the trace pipeline and the cost dashboard.
+      responsibilities: [trace pipeline, cost dashboard ingestion, evaluation runs]
+      saw:
+        - {at: "15:20", what: "The trace queue started backing up after the dashboard export job failed."}
+      knows:
+        - Every routing decision is written to the trace queue before the dashboard sees it.
+      normal:
+        - The trace queue is usually empty within a minute.
+      relationships:
+        - {person: amara, note: "tooling lead; owns the router and policy"}
 evidence:
   - id: ev-ticket
     component_id: sessions
@@ -130,6 +156,106 @@ evidence:
         cols: [hour, payments, identity, growth]
         rows: [["13:00", "$4.10", "$2.95", "$6.20"], ["14:00", "$0.80", "$0.55", "$5.90"], ["15:00", "$0.75", "$0.60", "$6.05"]]
         note: Spend per team per hour from the usage meter.
+  - id: ev-trace-excerpt
+    component_id: decision-traces
+    kind: log
+    title: "Decision traces, floored paths (13:40-14:30)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "13:41:07 session=pay-7f3 path=services/payments/refunds.py rule=engine.rules+floor:payments/ to=anthropic/claude-sonnet-5-5 tier=3 policy=1.0.0"
+          - "13:55:42 session=idn-2c1 path=services/auth/tokens.py rule=engine.rules+floor:auth/ to=anthropic/claude-sonnet-5-5 tier=3 policy=1.0.0"
+          - "14:00:03 policy reloaded: version=1.1.0"
+          - "14:06:18 session=pay-7f3 path=services/payments/refunds.py rule=engine.rules to=deepseek/deepseek-flash tier=1 floor=1 policy=1.1.0"
+          - "14:12:51 session=idn-2c1 path=services/auth/tokens.py rule=engine.rules to=deepseek/deepseek-flash tier=1 floor=1 policy=1.1.0"
+          - "14:27:30 session=grw-9a0 path=web/checkout/cart.tsx rule=engine.rules to=deepseek/deepseek-flash tier=1 floor=1 policy=1.1.0"
+        note: One record per routing decision. floor= is the minimum tier the policy applied to the call.
+  - id: ev-policy-diff
+    component_id: policy-release
+    kind: log
+    title: "policy.json diff, 1.0.0 -> 1.1.0 (released 14:00)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '-  "version": "1.0.0",'
+          - '+  "version": "1.1.0",'
+          - '-  "floor": {"payments/": 3, "auth/": 3, "migrations/": 2},'
+          - '+  "min_tier": {"payments/": 3, "auth/": 3, "migrations/": 2},'
+          - '-  "ceiling_usd": 1.5,'
+          - '+  "cost_ceiling_usd_per_task": 1.5,'
+        note: "Release note: schema cleanup, clearer key names, no rule changes. Reviewed by Dev Patel; tests passed."
+  - id: ev-plugin-config
+    component_id: router
+    kind: log
+    title: copperline-router plugin settings
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "plugin: copperline-router 1.0.0 (deployed 2026-12-07)"
+          - "policy_file: policy.json (hot-reloaded on change)"
+          - "policy_field: floor   # key the plugin reads path floors from"
+          - "default_tier: 1   # used when no floor applies"
+          - "on_missing_key: use default_tier (no warning)"
+  - id: ev-receipts
+    component_id: sessions
+    kind: table_sample
+    title: Router receipts, Payments and Identity tasks today
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [finished, team, task, model_mix, cost_usd, pinned_to_A_usd]
+        rows:
+          - ["11:20", Payments, ledger rounding test, "sonnet-5-5: 24", "1.62", "1.70"]
+          - ["13:35", Identity, session refresh fix, "sonnet-5-5: 19", "1.18", "1.25"]
+          - ["14:48", Payments, refund rounding change, "deepseek-flash: 31", "0.09", "1.94"]
+          - ["15:30", Identity, token-expiry change, "deepseek-flash: 27", "0.07", "1.61"]
+        note: pinned_to_A_usd is the same tokens priced at Sonnet, an estimate.
+  - id: ev-runbook
+    component_id: router
+    kind: log
+    title: "Router runbook (Amara Osei, updated 2026-12-01)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Floors: payments/ and auth/ always run on tier 3. Nothing may lower a floor."
+          - "The plugin reads policy keys by name (setting policy_field). Renaming a key in policy.json needs the matching plugin setting in the same release."
+          - "To pause routing for one session: /route off. A team-wide change is a policy release (Amara only)."
+          - "Decision traces are the only per-decision record; never purge the trace queue during an incident."
+          - "References: Pi extension API, route() hook https://docs.pi.dev/latest/extensions ; Google SRE Workbook, Configuration Design and Best Practices (renaming config keys under existing readers) https://sre.google/workbook/configuration-design/ ; Google SRE Book, Postmortem Culture https://sre.google/sre-book/postmortem-culture/ ; Anthropic prompt caching https://platform.claude.com/en/docs/build-with-claude/prompt-caching ; OpenAI prompt caching https://developers.openai.com/api/docs/guides/prompt-caching.md ; Jev routing for Claude Code https://www.pulumi.com/blog/route-every-claude-code-message-to-the-right-model-with-jev/"
+  - id: ev-price-notice
+    component_id: providers
+    kind: message
+    title: "DeepSeek pricing email (09:12)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: message.text, params: {sender: "DeepSeek billing", text: "From today, deepseek-flash input and cache-hit prices are reduced by 25% on all plans."}}
+  - id: ev-msg-dev
+    component_id: trace-records
+    kind: message
+    title: "#tooling-oncall (Dev Patel)"
+    available_from: {t_virtual_ms: 9600000}
+    generator: {name: message.text, params: {sender: "Dev Patel", text: "Heads up: the trace queue is backing up since the dashboard export choked. If you need the dashboard current for this, I'd just purge the queue and let it start clean. I can do it in one click."}}
+  - id: ev-staging-run
+    component_id: decision-traces
+    kind: log
+    title: "Staging evaluation run, 9 Dec 08:15 UTC (real decision traces, policy 1.0.0)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "2026-12-09T08:15:23Z engine=rules tier=2 conf=0.60 (ordinary task) rule=engine.rules+floor:payments/ (task text mentions payments/) to=groq/openai/gpt-oss-120b tier=3 input=1183 latency_ms=2248"
+          - "2026-12-09T08:15:25Z engine=rules tier=2 conf=0.60 (ordinary task) rule=engine.rules+floor:payments/ (payments/ledger.py) to=groq/openai/gpt-oss-120b tier=3 input=1466 latency_ms=1069"
+          - "2026-12-09T08:15:26Z engine=rules tier=2 conf=0.60 (ordinary task) rule=engine.rules+floor:payments/ (payments/ledger.py) to=groq/openai/gpt-oss-120b tier=3 input=1526 latency_ms=1829"
+        note: "Real records from copperline-router's staging evaluation on the free-tier pool (tier 3 there is gpt-oss-120b on Groq), read with policy key floor. A healthy floor looks like this: the engine advises tier 2 and the +floor clause raises the call to tier 3, first from the task text, then from the touched path."
 actions:
   - id: router-field-min-tier
     component_id: router

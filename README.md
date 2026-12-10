@@ -38,12 +38,14 @@ Then `pi --model router/auto`. Run Pi in a container: plugins run with full acce
 
 ## Run a configuration through Harbor (one command)
 ```bash
-scripts/run.sh A    HELDOUT.md   # pinned to tier 3 (anthropic/claude-sonnet-5-5)
-scripts/run.sh B    HELDOUT.md   # pinned to tier 1 (deepseek/deepseek-flash)
-scripts/run.sh Best HELDOUT.md   # router/auto with the engine in policy.json
+scripts/run.sh A    HELDOUT.md   # pinned to tier 3 (groq/openai/gpt-oss-120b)
+scripts/run.sh B    HELDOUT.md   # pinned to tier 1 (openrouter/nvidia/nemotron-3.5-lightning:free)
+scripts/run.sh Best HELDOUT.md   # router/auto with the engine in the policy file
 node scripts/results.mjs > results-table.md
 ```
-Needs Docker (4 GB/task, ~30 GB disk) and `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`.
+The pool is `policies/free-3way.json` (free tiers, shadow prices; see [POLICY.md](POLICY.md)).
+Another pool: `ROUTER_POLICY=policies/<file>.json scripts/run.sh ...`.
+Needs Docker (4 GB/task, ~30 GB disk) and `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`.
 
 ## Using it in Pi
 - `/route` — the last 5 decisions in plain words, with stay/switch cost.

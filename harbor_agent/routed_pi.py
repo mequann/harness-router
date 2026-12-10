@@ -5,6 +5,7 @@ Pi auto-discovers global extensions in ~/.pi/agent/extensions/, so install() cop
 Traces go to the agent logs dir, which Harbor copies back into the job folder.
 """
 
+import os
 import shlex
 from pathlib import Path
 
@@ -18,8 +19,10 @@ class RoutedPi(Pi):
     async def install(self, environment) -> None:
         await super().install(environment)
         stage = "/tmp/copperline-router"
-        for rel in ("package.json", "policy.json"):
-            await environment.upload_file(_ROOT / rel, f"{stage}/{rel}")
+        await environment.upload_file(_ROOT / "package.json", f"{stage}/package.json")
+        # The plugin reads policy.json beside router/; ship the pool scripts/run.sh chose (ROUTER_POLICY).
+        policy = Path(os.environ.get("ROUTER_POLICY") or _ROOT / "policies" / "free-3way.json")
+        await environment.upload_file(policy, f"{stage}/policy.json")
         await environment.upload_dir(_ROOT / "router", f"{stage}/router")
         # typebox is the only import the plugin needs besides Pi itself.
         await self.exec_as_agent(

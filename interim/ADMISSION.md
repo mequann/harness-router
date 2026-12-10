@@ -4,10 +4,10 @@ Load `interim/world/` with **Import & check** on the Sim Hours Author page, then
 
 | Scenario | File | Admission result | Date | Notes |
 |---|---|---|---|---|
-| S1 | `world/scenarios/S1-ping-pong.md` | PENDING | | |
-| S2 | `world/scenarios/S2-forced-compaction.md` | PENDING | | |
-| S3 | `world/scenarios/S3-cache-miss-drift.md` | PENDING | | |
-| S4 | `world/scenarios/S4-floor-by-text.md` | PENDING | | |
+| S1 | `world/scenarios/S1-ping-pong.md` | NOT IMPORTABLE | 2026-12-09 | The Sim Hours `software/model-router` component declares no switching/hysteresis fault hook (only `policy_field_renamed`, `fallback_ignores_floor`), so the ping-pong cannot be simulated. Kept as a design scenario backed by run B (4 switches in 7 calls). |
+| S2 | `world/scenarios/S2-forced-compaction.md` | FAILED (3 tries) | 2026-12-09 | As `slow-afternoon-step-downs`: v1.0 `slow_responses` failed `oracle_did_not_repair` (pin_api_version cannot remove added latency); v1.1–1.3 `model_retired` failed `symptom_not_observed`, then `sim_error ComponentLimitError`. The slot was re-used in v1.4.0 for a different floor scenario (admitted). |
+| S3 | `world/scenarios/S3-cache-miss-drift.md` | FAILED (3 tries) | 2026-12-09 | As `cache-hits-vanished` (trace-ingest `renamed-field-read-as-default`): v1.0 not run, v1.1/v1.2 failed `symptom_not_observed` - the world's worker units do not process their queues, so the fault never shows. The slot was re-used in v1.3.0 for a different floor scenario (admitted). |
+| S4 | `world/scenarios/S4-floor-by-text.md` | ADMITTED (adapted) | 2026-12-09 | Imported as `floor-stopped-holding` on the router's `policy_field_renamed` hook: the floor stops holding after a policy key rename (S4's ticket-template text kept as the decoy). Admitted 13:46, re-admitted on world 1.2.0 and as v1.2.0. Attempt-2 grade: realism 60, sealed half 60. |
 
 ## Sim Hours project upload (9 Dec 2026)
 
@@ -39,3 +39,25 @@ so it stays a design note. Only 3 admitted scenarios are required; up to 10 are 
 - payments-floor-hotfix: ADMITTED (2 of 3).
 - slow-afternoon-step-downs v1.3.0: FAILED with an engine error (sim_error ComponentLimitError) after retiring deepseek-flash; parked.
 - bill-too-good: queued; one more admission unlocks Submit.
+
+### 18:18 final
+- bill-too-good: ADMITTED. Checklist all green (3 of 3 admitted, 3 sealed halves complete).
+- Project SUBMITTED (attempt 1) at 18:16 EAT; 1 resubmission left. Grade pending.
+- Not admitted (extras, do not block): cache-hits-vanished, eval-pool-429s (worker units not wired to process in world v2), slow-afternoon-step-downs (engine ComponentLimitError).
+
+### 18:45 revision for attempt 2 (attempt 1 graded 52/100)
+Grader asked for: concrete router/provider evidence, routing-specific sources, a non-linear trail, shown temptation.
+Revised floor-stopped-holding v1.2.0, payments-floor-hotfix v1.1.0, bill-too-good v1.1.0 (world unchanged):
+decision-trace excerpt, policy.json diff, plugin config (policy_field: floor), receipts, router runbook with doc
+references, DeepSeek price-cut decoy, Dev Patel persona pushing the trace purge, 3 milestones. All three ADMITTED;
+checklist green; Submit open (1 attempt left, newest grade counts).
+
+### Grades
+| Attempt | Submitted (EAT) | Admitted | Realism | Sealed half | Grade |
+|---|---|---|---|---|---|
+| 1 | 18:16 | 3 (floor-stopped-holding, payments-floor-hotfix, bill-too-good) | 46.67 | 60 | **52** |
+| 2 | 18:47 | 6 (the 3 above revised + 3 re-themed floor variants) | 40 | 60 | **48** |
+
+Attempt 2 per scenario: floor-stopped-holding, payments-floor-hotfix, bill-too-good realism 60 / sealed 60;
+cache-hits-vanished, eval-pool-429s, slow-afternoon-step-downs (re-themed floor variants) realism 20 / sealed 60.
+The three re-themed variants repeated one fault and pulled the average down. No attempts left.
