@@ -6,16 +6,17 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 
 const runsDir = process.argv[2] ?? "runs";
-const heldout = [...new Set(readFileSync(process.argv[3] ?? "HELDOUT.md", "utf8").match(/[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-\d+/g) ?? [])];
+const heldout = [...new Set(readFileSync(process.argv[3] ?? "HELDOUT.md", "utf8").match(/[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-\d+(_[A-Za-z]+)?/g) ?? [])];
 const CONFIGS = ["A", "B", "Best"];
 // Free models bill $0: price their reported tokens at the policy file's shadow prices (USD per 1M tokens).
-const POLICY = process.env.ROUTER_POLICY ?? "policies/free-3way.json";
+const POLICY = process.env.ROUTER_POLICY ?? "policies/free-groq-gemini.json";
 const SHADOW = Object.fromEntries(Object.values(JSON.parse(readFileSync(POLICY, "utf8")).tiers).filter((t) => t.price).map((t) => [t.model, t.price]));
 let usedShadow = false;
 
 const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
 const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const taskOf = (name) => heldout.find((id) => name === id || name.startsWith(id) || name.includes(id));
+// Harbor names tasks "swe-rebench/<id>"; match the id exactly so "x-682" never claims "x-682_interface".
+const taskOf = (name) => heldout.find((id) => name.split("/").pop() === id);
 
 function session(trialDir) {
   const files = walk(trialDir).filter((f) => /sessions[\\/].*\.jsonl$/.test(f));

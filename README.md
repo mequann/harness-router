@@ -38,14 +38,15 @@ Then `pi --model router/auto`. Run Pi in a container: plugins run with full acce
 
 ## Run a configuration through Harbor (one command)
 ```bash
-scripts/run.sh A    HELDOUT.md   # pinned to tier 3 (groq/openai/gpt-oss-120b)
-scripts/run.sh B    HELDOUT.md   # pinned to tier 1 (openrouter/nvidia/nemotron-3.5-lightning:free)
+scripts/run.sh A    HELDOUT.md   # pinned to tier 3 (groq/qwen/qwen3.8-27b)
+scripts/run.sh B    HELDOUT.md   # pinned to tier 1 (groq/openai/gpt-oss-20b)
 scripts/run.sh Best HELDOUT.md   # router/auto with the engine in the policy file
 node scripts/results.mjs > results-table.md
 ```
-The pool is `policies/free-3way.json` (free tiers, shadow prices; see [POLICY.md](POLICY.md)).
+Dataset: Harbor's `swe-rebench/swe-rebench-leaderboard`. Run from Linux or WSL (bash, Node ≥ 22, Docker).
+The pool is `policies/free-groq-gemini.json` (free tiers, shadow prices; see [POLICY.md](POLICY.md)).
 Another pool: `ROUTER_POLICY=policies/<file>.json scripts/run.sh ...`.
-Needs Docker (4 GB/task, ~30 GB disk) and `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`.
+Needs Docker (8 GB per task as the dataset sets it, ~30 GB disk) and `GROQ_API_KEY`, `GEMINI_API_KEY`.
 
 ## Using it in Pi
 - `/route` — the last 5 decisions in plain words, with stay/switch cost.
@@ -62,13 +63,15 @@ Needs Docker (4 GB/task, ~30 GB disk) and `OPENROUTER_API_KEY`, `GEMINI_API_KEY`
 | Path | What |
 |---|---|
 | `router/index.ts` | Extension entry: virtual model, `/route`, `delegate` tool, traces, receipt |
-| `router/policy.ts`, `policy.json` | Policy loader and `decide()` |
+| `router/policy.ts`, `policies/` | Policy loader and `decide()`; pool files (`free-groq-gemini.json` for held-out runs, `policy.json` = paid production pool) |
 | `router/cost.ts` | Switch-cost estimate |
 | `router/signals.ts` | Session signals (failed commands, failing tests, repeated edits, no progress) |
 | `router/engines/` | `rules` (no LLM) and `jev` (hosted classifier) behind one interface |
 | `harbor_agent/routed_pi.py` | Harbor agent for Best |
 | `scripts/` | run, results table, trace collection, next-call test |
 | `interim/`, `PREDICTIONS.md` | Interim submission (world, scenarios, sources, predictions) |
+| `BUGS.md`, `KNOWN_GAPS.md` | Bugs found and how each was fixed; gaps still open |
+| `tuning-runs/` | Harbor tuning runs (not held-out; never in RESULTS.md) |
 
 ## Credit and what is ours
 - Pi's `examples/extensions/jev-router.ts` (MIT, in the Pi 1.8.0 package): the pattern of a virtual

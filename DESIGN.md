@@ -17,7 +17,7 @@ prompt, tools and history. The only context the plugin assembles is a sub-task's
 Swap with `policy.engine` or `ROUTER_ENGINE=jev` — no policy change. The engine is called on
 `reason = user` requests only; continuations reuse the stored advice (no added latency per tool turn).
 
-## Policy (`router/policy.ts`, the file in `ROUTER_POLICY`; runs use `policies/free-3way.json`)
+## Policy (`router/policy.ts`, the file in `ROUTER_POLICY`; held-out runs use `policies/free-groq-gemini.json`)
 `decide()` order: max-switches → cost ceiling → step-up signals → step-down (clean turns / latency) →
 engine advice (if confidence ≥ 0.6) → **floors applied last** → effort bump at tier 3 → no-switch guard
 (min turns between switches; payback within N calls when warm). Step-ups and floor raises are

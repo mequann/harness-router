@@ -16,7 +16,8 @@ for (const res of walk(src).filter((f) => f.endsWith("result.json"))) {
     .flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean))
     .map((l) => { const x = JSON.parse(l); return JSON.stringify({ ...x, task: r.task_name, trial: r.trial_name, ...(x.type === "decision" ? { outcome } : {}) }); });
   if (!lines.length) continue;
-  writeFileSync(join(out, `${r.task_name}.jsonl`), lines.join("\n") + "\n");
+  // Harbor names tasks "swe-rebench/<id>": keep only the id so the file lands directly in out/.
+  writeFileSync(join(out, `${r.task_name.split("/").pop()}.jsonl`), lines.join("\n") + "\n");
   n += lines.length;
 }
 console.log(`wrote ${n} records to ${out}/`);

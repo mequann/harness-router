@@ -1,16 +1,21 @@
-# Routing policy (version 1.0.0-free-3way)
+# Routing policy (version 1.1.0-groq-gemini)
 
-This page explains the active policy file, `policies/free-3way.json`, in plain words. The file is the
-only place these rules are set. Change the file, bump `version`, and every decision record will show
-which version made it. All runs this week (A, B and Best) use it: `scripts/run.sh` defaults to it.
+This page explains the active policy file, `policies/free-groq-gemini.json`, in plain words. The file
+is the only place these rules are set. Change the file, bump `version`, and every decision record will
+show which version made it. The held-out runs (A, B and Best) use it: `scripts/run.sh` defaults to it.
 
 ## Which models may run
 
 | Tier | Model | Provider | Used for |
 |---|---|---|---|
-| 1 (cheapest) | `nvidia/nemotron-3.5-lightning:free` | OpenRouter | Small, mechanical work; sub-tasks by default |
+| 1 (cheapest) | `openai/gpt-oss-20b` | Groq | Small, mechanical work; sub-tasks by default |
 | 2 (middle) | `gemini-3.8-flash` | Google | Ordinary work; where every task starts |
-| 3 (strongest) | `openai/gpt-oss-120b` | Groq | Hard or sensitive work; what Pi uses when routing is off |
+| 3 (strongest) | `qwen/qwen3.8-27b` | Groq | Hard or sensitive work; what Pi uses when routing is off |
+
+**Why this pool (11 Dec 2026).** It replaced version `1.0.0-free-3way` (Nemotron on OpenRouter, Gemini,
+Groq gpt-oss-120b) after the first Harbor tuning run: gpt-oss-120b called a tool Pi never offered
+(`repo_browser.search`), Groq rejected the call and Pi ended the task; and a free OpenRouter key allows
+50 free-model requests a day, too few for one SWE-rebench task. The rules below did not change.
 
 No other model can be chosen. Effort (reasoning) is `medium` on every tier unless a rule below raises it.
 
@@ -77,5 +82,5 @@ unless its spec mentions a sensitive folder (then the minimum tier above applies
 
 ## Turning it off
 
-Type `/route off` in Pi: Pi is pinned to `groq/openai/gpt-oss-120b` (the tier-3 model) and routing stops.
+Type `/route off` in Pi: Pi is pinned to `groq/qwen/qwen3.8-27b` (the tier-3 model) and routing stops.
 `/route on` turns it back on. Setting `"enabled": false` here has the same effect for new sessions.

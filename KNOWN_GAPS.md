@@ -27,7 +27,7 @@ Updated as of 10 December 2026 (before any held-out run).
     `rules` and says so in every record.
 13. **`delegate` child** runs `pi` from PATH with `--no-extensions`; its own calls are not routed
     per call, and on Windows hosts it spawns through a shell.
-14. **The held-out runs use free tiers** (`policies/free-3way.json`, chosen 10 Dec 2026). Providers bill
+14. **The held-out runs use free tiers** (`policies/free-groq-gemini.json`, chosen 11 Dec 2026). Providers bill
     $0, so every cost figure is at **shadow prices** set in the policy file (tier 3 is 20× tier 1 there),
     not at prices paid; the brief's ≥3× price gap holds only on those shadow prices. Results show how the
     router behaves, not what Copperline would pay. The cost ceiling counts shadow prices too (fixed
@@ -37,7 +37,18 @@ Updated as of 10 December 2026 (before any held-out run).
     (it runs with `--no-extensions`).
 16. **No free route to Sonnet 5.5 / GPT‑6.1 / DeepSeek V4.1 from Pi** (Dec 2026). Copilot Free/Student
     only auto-selects models, OpenCode's free models only work in OpenCode, and Cloudflare's free
-    allowance is too small. Real-model runs use the free-3way ladder (Nemotron, Gemini Flash, Groq gpt-oss-120b) as a stand-in.
-17. **Free-tier limits shape the results.** Groq (tier 3, and configuration A) allows about 8K tokens a
-    minute and a 131k window; Gemini's free calls took 79–103 s in our tuning runs. Rate-limit retries and
-    waits inflate wall-clock and latency figures, and A may fail tasks for quota reasons, not model skill.
+    allowance is too small. Held-out runs use the free-groq-gemini ladder (Groq gpt-oss-20b, Gemini 3.8 Flash,
+    Groq Qwen 3.8 27B) as a stand-in; tuning runs A–C (9 Dec) used free-3way.
+17. **Free-tier limits shape the results.** Both Groq tiers (and configurations A and B) share one Groq
+    key's per-minute token limits and a 131k window; Gemini's free calls took 79–103 s in our tuning runs.
+    Rate-limit retries and waits inflate wall-clock and latency figures, and a configuration may fail tasks
+    for quota reasons, not model skill. Qwen 3.8 27B as "strongest" is a free-tier choice, not a measured ranking.
+18. **gpt-oss on Groq can call tools Pi never offered** (found 11 Dec 2026, Harbor tuning run on
+    `AbsaOSS__generate-release-notes-207`, `tuning-runs/2026-12-11-free-3way/Best/2026-12-11__01-01-01`). gpt-oss-120b called
+    `repo_browser.search`; Groq rejected the call (`Tool call validation failed`), Pi recorded
+    `stopReason: error` and ended the task after 7 calls. Pi does not retry this error, and the router
+    cannot recover a turn that has already failed. gpt-oss-120b was dropped from the pool for this; tier 1
+    is still gpt-oss-20b, which may do the same, so B and Best's tier-1 calls carry this risk.
+19. **A free OpenRouter key allows 50 free-model requests a day** (`/api/v1/key`:
+    `free_model_daily_requests.limit = 50`, checked 11 Dec 2026). One SWE-rebench task can take more, so
+    OpenRouter models were dropped from the held-out pool.

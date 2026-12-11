@@ -21,7 +21,7 @@ class RoutedPi(Pi):
         stage = "/tmp/copperline-router"
         await environment.upload_file(_ROOT / "package.json", f"{stage}/package.json")
         # The plugin reads policy.json beside router/; ship the pool scripts/run.sh chose (ROUTER_POLICY).
-        policy = Path(os.environ.get("ROUTER_POLICY") or _ROOT / "policies" / "free-3way.json")
+        policy = Path(os.environ.get("ROUTER_POLICY") or _ROOT / "policies" / "free-groq-gemini.json")
         await environment.upload_file(policy, f"{stage}/policy.json")
         await environment.upload_dir(_ROOT / "router", f"{stage}/router")
         # typebox is the only import the plugin needs besides Pi itself.
