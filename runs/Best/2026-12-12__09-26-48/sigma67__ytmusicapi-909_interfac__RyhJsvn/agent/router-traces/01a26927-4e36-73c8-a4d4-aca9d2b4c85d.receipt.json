@@ -1,0 +1,25 @@
+{
+  "type": "receipt",
+  "ts": "2026-12-12T07:31:09.498Z",
+  "session": "01a26927-4e36-73c8-a4d4-aca9d2b4c85d",
+  "calls": 10,
+  "model_mix": {
+    "google/gemini-3.8-flash": 7,
+    "groq/openai/gpt-oss-20b": 1,
+    "groq/qwen/qwen3.8-27b": 2
+  },
+  "cost_usd": 0.0157,
+  "tokens": {
+    "input": 20870,
+    "output": 564,
+    "cacheRead": 2465,
+    "cacheWrite": 0,
+    "cost": 0.015657905
+  },
+  "shadow_cost_usd": 0.0214,
+  "shadow_note": "SHADOW PRICES from policy.json, not billed: free models report $0.",
+  "cache_hit_rate": 0.106,
+  "switches": 2,
+  "estimated_cost_if_pinned_to_A_usd": 0.0479,
+  "estimate_note": "ESTIMATE: same token counts priced at configuration A's model; real A runs would cache differently."
+}

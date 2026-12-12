@@ -66,7 +66,8 @@ for (const cfg of CONFIGS) {
   const t = [...trials.values()];
   const passed = t.filter((x) => x.passed).length;
   const sum = (k) => t.reduce((s, x) => s + x[k], 0);
-  const per = (v) => (passed ? (v / passed).toFixed(4) : "n/a");
+  // No pass: $/passed is undefined, so show the total spent instead of hiding it.
+  const per = (v) => (passed ? (v / passed).toFixed(4) : `n/a (total ${v.toFixed(4)})`);
   const prompt = sum("cacheRead") + sum("input") + sum("cacheWrite");
   rows.push(`| ${cfg} | ${passed}/${heldout.length} | ${per(sum("cachedInputUsd") + sum("uncachedInputUsd") + sum("outputUsd"))} | ${per(sum("cachedInputUsd"))} | ${per(sum("uncachedInputUsd"))} | ${per(sum("outputUsd"))} | ${prompt ? (sum("cacheRead") / prompt * 100).toFixed(1) + "%" : "n/a"} | ${median(t.flatMap((x) => x.latencies))?.toFixed(0) ?? "n/a"} | ${median(t.map((x) => x.wall).filter((x) => x != null))?.toFixed(0) ?? "n/a"} | ${sum("switches")} |`);
 }

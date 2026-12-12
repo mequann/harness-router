@@ -41,12 +41,39 @@ Then `pi --model router/auto`. Run Pi in a container: plugins run with full acce
 scripts/run.sh A    HELDOUT.md   # pinned to tier 3 (groq/qwen/qwen3.8-27b)
 scripts/run.sh B    HELDOUT.md   # pinned to tier 1 (groq/openai/gpt-oss-20b)
 scripts/run.sh Best HELDOUT.md   # router/auto with the engine in the policy file
-node scripts/results.mjs > results-table.md
+node scripts/results.mjs runs HELDOUT.md > RESULTS.md
 ```
 Dataset: Harbor's `swe-rebench/swe-rebench-leaderboard`. Run from Linux or WSL (bash, Node ≥ 22, Docker).
 The pool is `policies/free-groq-gemini.json` (free tiers, shadow prices; see [POLICY.md](POLICY.md)).
 Another pool: `ROUTER_POLICY=policies/<file>.json scripts/run.sh ...`.
 Needs Docker (8 GB per task as the dataset sets it, ~30 GB disk) and `GROQ_API_KEY`, `GEMINI_API_KEY`.
+
+### Step by step (WSL Ubuntu)
+One-time setup:
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env
+UV_HTTP_TIMEOUT=120 uv tool install harbor==0.28.0              # harbor --version → 0.28.0
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.nvm/nvm.sh && nvm install 22
+```
+Every new terminal (keys come from `.env`, which is never committed):
+```bash
+cd /mnt/c/<path-to>/routed-harness          # the repository, as WSL sees it
+source ~/.local/bin/env; source ~/.nvm/nvm.sh
+set -a; source .env; set +a
+```
+Test on one SWE-rebench task that is not held out, then check the output:
+```bash
+echo "AbsaOSS__generate-release-notes-207" > tune.md
+CONCURRENCY=1 bash scripts/run.sh Best tune.md        # also A and B; 10–30 min per task
+grep -h '"type":"loaded"' traces/*.jsonl | head -1    # the plugin loaded inside Harbor
+node scripts/results.mjs runs tune.md                 # one table row per configuration
+harbor view runs/Best                                 # browse the run in a browser
+bash scripts/archive-tuning.sh <label>                # move it to tuning-runs/ before held-out runs
+```
+Other task ids: `harbor dataset download swe-rebench/swe-rebench-leaderboard -o /tmp/rebench`.
+Keep the machine awake during runs (a sleeping laptop paused one run for 8 hours), and restart WSL
+(`wsl --shutdown`) after changing networks. Bugs met on the way and their fixes: [BUGS.md](BUGS.md).
 
 ## Using it in Pi
 - `/route` — the last 5 decisions in plain words, with stay/switch cost.

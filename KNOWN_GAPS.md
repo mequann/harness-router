@@ -1,14 +1,21 @@
 # Known gaps
 
-Updated as of 10 December 2026 (before any held-out run).
+Updated 12 December 2026, after the held-out runs.
 
-1. **No held-out runs yet.** RESULTS.md, runs/, traces/ are empty until the program team shares the
-   list (Friday) and we run A, B and Best. No number is reported before then.
-2. **Next-call test run on fake tiers only.** On Pi's scripted fake provider, `setModel()` took effect at
-   the next call. Not yet repeated with two real providers.
-3. **Harbor integration untested end to end.** `harbor_agent/routed_pi.py` follows Harbor 0.28.0's
-   source; whether `-m router/auto` passes Harbor's credential/provider mapping without
-   `--skip-credential-checks` is unverified.
+1. **The held-out runs cannot judge quality or savings.** A, B and Best all passed 0/5; 11 of 15 tasks
+   ended on Groq free-tier per-minute limits (429) or requests larger than them (413) (RESULTS.md). One
+   run per configuration and task; no repeats, so no variance estimate.
+2. **Next-call test with real providers is indirect.** On Pi's fake provider, `setModel()` took effect at
+   the next call. In the held-out runs, each switch record's reported `usage.model` equals the target
+   model (5 switches); there is no dedicated two-provider test.
+3. **Routing ignores provider rate limits** (found in the held-out runs, FAILURES.md U1–U2). The policy
+   checks price, cache and floors, not whether the target accepts a request that size per minute; it
+   routed a 23,893-token prefix to an 8,000 tokens/min model.
+3b. **No receipt for Best on `copier-org__copier-2646`.** Harbor's agent timeout killed Pi before the
+   task ended, so the receipt (written at task end) was never written; its 3 decision records are in
+   `traces/copier-org__copier-2646.jsonl`.
+3a. **No re-routing after a failed call** (FAILURES.md U3). A 429 or 413 ends the task in Pi before the
+   router is asked again, so the router cannot move the task to the other provider.
 4. **Smaller-window switch (scenario S2).** The policy does not check the target model's context
    window; a step-down to tier 2 (272k) on a > 255k prefix forces Pi to compact.
 5. **Best-effort caches (scenario S3).** The estimate assumes a guaranteed cache read inside the
